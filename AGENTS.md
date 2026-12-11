@@ -7,8 +7,9 @@ Read this first. It is the handoff for any AI session working in this repo.
 Food Drive HQ coordinates community food drives: a late-pickup call centre (donors phone or
 text about missed food, staff assign each pickup to an area, drivers claim and collect it),
 the people and places behind it, and soon the food-collection routes. It replaces the Rails
-app in `../fooddrive` (Heroku, Postgres), which only handles late pickups and uses church
-terms.
+app in `../fooddrive` (absolute path `~/dev/fooddrive`, GitHub `dustinaleksiuk/fooddrive`;
+Heroku, Postgres), which only handles late pickups and uses church terms. When you need to
+know how something works today, read that repo (see "Legacy app" below).
 
 The owner, Dustin, is a C# developer. He wants to **learn to build software from formal specs
 with AI doing all of the implementation**. He reviews decisions and spec changes closely and
@@ -19,7 +20,7 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 ## Current status (2026-12-11)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
-  app (`spec/legacy/`), decision records 0001-0002.
+  app (`spec/legacy/`), decision records 0001-0003.
 - No C# code yet. No domain, hosting or CI yet.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
@@ -36,15 +37,11 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- **Phone and text messages per event phase.** Today an admin screen manages "call responses"
-  (Rails `CallResponse`: spoken text or uploaded audio, whether to offer a voicemail recording,
-  the text-message reply, whether texts create pickups; one active per event). Before the drive
-  the message gives event info such as the date; after it, it says the drive is over and where
-  to take food. Off-season, Twilio "TwiML Bins" answer without the server. Dustin wants these
-  managed at **organization** scope. Not yet in any spec. Proposal to discuss: the organization
-  configures one message for each event phase (Upcoming, Open, Closed), the system picks it from
-  the event status, and only the Open phase records voicemails and creates pickups (consistent
-  with decision 0002 D4). Then record it as a decision and add it to the specs.
+- **Phone line messages:** mostly decided in `docs/decisions/0003-*` (organization-level
+  message per phase: Upcoming, Open, Closed, plus a new off-season phase; per phase: accept
+  calls or not, robot voice or audio file, text reply; only Open records voicemails and creates
+  pickups). Its OPEN section lists the remaining details: settle them, then add the phase model
+  to the spec.
 - `spec/pickups.qnt` allows a pickup with a driver but no area (staff can clear the area on the
   admin form). Keep or forbid?
 - Should a driver have one link covering all their areas, instead of one record and link per
@@ -52,8 +49,8 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 
 ## Decisions already made
 
-All of them are in `docs/decisions/`. Read 0001 (direction) and 0002 (late-pickup behaviour
-changes) before working. In short:
+All of them are in `docs/decisions/`. Read 0001 (direction), 0002 (late-pickup behaviour
+changes) and 0003 (phone line messages by phase) before working. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Mailjet for
   email, Twilio for calls and SMS. Canada only.
@@ -72,7 +69,7 @@ changes) before working. In short:
 | Organization | One food drive (the tenant) | food drive |
 | Region | Group of areas | stake |
 | Area | Local unit with its own coordinator and drivers | ward |
-| Event | One year's drive: Upcoming, Open, Closed | event |
+| Event | One year's drive: Upcoming, Open, Closed (+ off-season, see 0003) | event |
 | Pickup | A late pickup reported by a donor | pickup |
 | Staff | Call-centre person who assigns pickups to areas | call-centre user |
 | Driver | Collects late pickups in an area via a secret link | driver |
@@ -121,8 +118,11 @@ Conventions used in these specs:
 
 ## Legacy app
 
-`../fooddrive` (Rails 8, Ruby 4). Useful files when porting: `app/models/pickup.rb`,
+`../fooddrive` = `~/dev/fooddrive` (Rails 8, Ruby 4; Ruby is not installed on this machine, so
+read the code rather than running it). Useful files when porting: `app/models/pickup.rb`,
 `app/models/user.rb` (call-centre assignment), `app/controllers/twilio_controller.rb`,
-`app/controllers/driver_*`, `app/controllers/pickups_controller.rb`, `db/structure.sql`.
+`app/controllers/driver_*`, `app/controllers/pickups_controller.rb`,
+`app/models/call_response.rb` + `app/controllers/call_responses_controller.rb` (phone
+messages), `app/models/permission_checker.rb` (today's roles), `db/structure.sql`.
 Its README documents current infrastructure (AWS S3 and CloudFront for audio, Twilio setup).
 Spec-to-Rails correspondence is in `spec/legacy/README.md`.
