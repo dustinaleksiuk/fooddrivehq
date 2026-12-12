@@ -17,10 +17,12 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 
 **Deadline:** ready for the September 2027 food drive. Deploy early and often.
 
-## Current status (2026-12-11)
+## Current status (2026-12-12)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
+- Accepted 2026-12-12: 0004 (phases and schedules at the organization level) and 0005
+  (access rules, drivers, carry-over). These settled the earlier open questions.
 - No C# code yet. No domain, hosting or CI yet.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
@@ -37,20 +39,29 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- **Phone line messages:** mostly decided in `docs/decisions/0003-*` (organization-level
-  message per phase: Upcoming, Open, Closed, plus a new off-season phase; per phase: accept
-  calls or not, robot voice or audio file, text reply; only Open records voicemails and creates
-  pickups). Its OPEN section lists the remaining details: settle them, then add the phase model
-  to the spec.
-- `spec/pickups.qnt` allows a pickup with a driver but no area (staff can clear the area on the
-  admin form). Keep or forbid?
-- Should a driver have one link covering all their areas, instead of one record and link per
-  area (today's behaviour)?
+- None outstanding. New questions found while writing `spec/access.qnt` go here.
+
+## Backlog (wanted, not yet specified)
+
+- **Driver confirmation for the year.** Each driver confirms they will drive this year: they get
+  an email and click a button, and are marked confirmed. Region coordinators need a report of
+  who has confirmed. Today (Rails): the driver welcome email links to `driver_confirmations#new`
+  on the driver's secret link, which sets `drivers.confirmed_at`; the report is
+  `pages/ascii_driver_report` (drivers by ward with status), which Dustin emails to the
+  coordinators by hand. Wanted: the system does more of this (an in-app report for region
+  and area coordinators; maybe reminders to unconfirmed drivers). Fits 0005: confirmation
+  belongs to the driver's assignment for the event, so it resets each year with "use again".
+  The Rails email also says it confirms the email address works. Dustin (2026-12-12): today a
+  "send email" checkbox on the driver form sends it, and re-checking it re-sends (clunky);
+  wanted: enter all drivers, then send the emails in one batch, with a way to resend to one
+  driver. No automatic reminders (some drivers were volunteered by others and shouldn't be
+  pestered); in-app report only. Being modelled in `spec/access.qnt`.
 
 ## Decisions already made
 
 All of them are in `docs/decisions/`. Read 0001 (direction), 0002 (late-pickup behaviour
-changes) and 0003 (phone line messages by phase) before working. In short:
+changes), 0003 (phone line messages by phase), 0004 (phases at the organization level) and
+0005 (access, drivers, carry-over) before working. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Mailjet for
   email, Twilio for calls and SMS. Canada only.
