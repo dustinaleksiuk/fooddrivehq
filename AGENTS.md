@@ -22,8 +22,9 @@ Read `PLAN.md` next: it holds the current status, next steps, open questions and
 ## Decisions already made
 
 All of them are in `docs/decisions/`. Read 0001 (direction), 0002 (late-pickup behaviour
-changes), 0003 (phone line messages by phase), 0004 (phases at the organization level) and
-0005 (access, drivers, carry-over) and 0006 (hosting) before working. In short:
+changes), 0003 (phone line messages by phase), 0004 (phases at the organization level),
+0005 (access, drivers, carry-over), 0006 (hosting) and 0007 (modular monolith) before
+working. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Mailjet for
   email, Twilio for calls and SMS. Canada only.
@@ -34,6 +35,9 @@ changes), 0003 (phone line messages by phase), 0004 (phases at the organization 
 - **Secret links:** per driver, and per route (shareable). Route contacts never sign in.
 - **Isolation:** organizations isolated; Postgres row-level security as a second line.
 - **Retention:** after a drive keep stats, purge donor personal data, carry routes over.
+- **Shape:** one deployable app in modules that follow the specs (Access, Pickups, Routes,
+  Messaging), each owning its tables. No state in process memory; outbox and jobs in
+  Postgres; audio in S3.
 
 ## Glossary
 

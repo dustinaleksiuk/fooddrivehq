@@ -16,6 +16,8 @@ read, move them to `PLAN-ARCHIVE.md`.
 - Drafted 2026-12-13, awaiting Dustin's written acceptance: 0006 (hosting in two phases:
   a stoppable EC2 demo at `demo.citywidefooddrive.org`, then Lightsail; private repo
   `dustinaleksiuk/fooddrivehq`; backups from phase 2). Agreed in conversation.
+- Accepted 2026-12-13: 0007 (one deployable app in modules, no state in process memory,
+  outbox and jobs in Postgres, audio in S3).
 - No C# code yet. No hosting or CI yet.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
@@ -30,6 +32,8 @@ read, move them to `PLAN-ARCHIVE.md`.
    code. Before starting: settle the open questions below; Dustin sets up AWS CLI access
    locally (the AI runs plan, Dustin approves each apply) and creates the private repo.
 3. Sign-in as the first feature, then port the late-pickup flow against `spec/pickups.qnt`.
+   As part of the port, set the Twilio hotline's fallback URL to static TwiML outside the app
+   (0007).
 4. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
 
 ## Open questions (ask Dustin; don't decide alone)
