@@ -18,7 +18,20 @@ read, move them to `PLAN-ARCHIVE.md`.
   local development only; backups from phase 2).
 - Accepted 2026-12-13: 0007 (one deployable app in modules, no state in process memory,
   outbox and jobs in Postgres, audio in S3).
-- No C# code yet. No hosting or CI yet.
+- Step 2a done 2026-12-13: local walking skeleton. `FoodDriveHQ.slnx` with `src/`
+  FoodDriveHQ.AppHost (Aspire 17, local only), FoodDriveHQ.ServiceDefaults, FoodDriveHQ.Web
+  (placeholder home page, `/health` that checks Postgres, `/alive`), and
+  `tests/FoodDriveHQ.Tests` (xUnit v3 on Microsoft.Testing.Platform; starts the stack through
+  Aspire and checks `/health`). Warnings as errors, central package versions, SDK pinned in
+  `global.json`. Multi-arch `Dockerfile` (cross-publishes, chiseled non-root runtime image,
+  port 8080). No hosting or CI yet.
+- **Postgres 16 everywhere** (AppHost now; Compose and CI when written), because Lightsail
+  managed Postgres offers nothing newer (checked 2026-12-13; community support for 16 runs to
+  about November 2028). Don't use features from 17 or later.
+- Local development runs over HTTP only: the .NET dev certificate isn't trusted on this
+  machine, and on the server Caddy terminates HTTPS in front of plain HTTP anyway.
+- Docker on this machine is Ubuntu's `docker.io`; `docker-buildx` was installed separately so
+  `docker build` uses BuildKit.
 - Repo housekeeping (2026-12-13): the old `dustinaleksiuk/FoodDriveHq` repo on GitHub is
   deleted. The new public repo https://github.com/dustinaleksiuk/fooddrivehq was created
   and `main` pushed the same day; secret scanning and push protection are on.
@@ -38,9 +51,9 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
 1. Review `spec/access.qnt`; then the phase model (0004) and the `pickups.qnt` changes
    0005 calls for (per-driver links across areas, confirmed save of driver-without-area).
 2. Walking skeleton per 0006 phase 1, in this order:
-   a. Local: solution, Aspire AppHost + ServiceDefaults, the ASP.NET Core app with a health
-      page, Dockerfile (arm64 and amd64). Needs Docker and the .NET 10 SDK installed.
-   b. Server: hand-written `compose.yaml` (app + Postgres + Caddy).
+   a. ~~Local: solution, AppHost, app with health page, Dockerfile.~~ Done 2026-12-13.
+   b. Server: hand-written `compose.yaml` (app + Postgres 16 + Caddy). The app image has no
+      shell or curl, so its container health check needs another approach (propose one).
    c. GitHub Actions that build and push the image to GHCR (the repo already exists).
    d. AWS in Terraform (state in S3): the EC2 demo with start/stop and auto-shutdown,
       Route53 update at boot, OIDC role for Actions. Dustin sets up AWS CLI access first;
@@ -62,6 +75,11 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
   the message went out. Retry (it may go out twice) or don't (it may be lost)? A lost
   sign-in code just gets re-requested; a missed driver alert or a doubled donor text is
   worse. Check whether Twilio and Mailjet offer a way to make a resend harmless before deciding.
+
+## Small follow-ups
+
+- Tests share the local Postgres data volume with development. Give tests their own
+  (throwaway) database before any test writes data.
 
 ## Backlog (wanted, not yet specified)
 
