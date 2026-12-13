@@ -19,6 +19,14 @@ read, move them to `PLAN-ARCHIVE.md`.
 - Accepted 2026-12-13: 0007 (one deployable app in modules, no state in process memory,
   outbox and jobs in Postgres, audio in S3).
 - No C# code yet. No hosting or CI yet.
+- Repo housekeeping (2026-12-13): the old `dustinaleksiuk/FoodDriveHq` repo on GitHub is
+  deleted; the new public repo is not created yet (step 2c) and this repo has no remote.
+  History was rewritten to Dustin's GitHub noreply address, which is set in this repo's git
+  config. Local backups of the old history (branch `backup/pre-email-rewrite` and
+  `refs/original/`) still hold his work email: never push them; delete them once Dustin
+  agrees.
+- Tools installed 2026-12-13: .NET SDK 10.0.116 (Ubuntu `dotnet/backports` PPA), Docker 29
+  and Compose v2. Dustin is in the docker group from his next login.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
@@ -48,8 +56,6 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- Repo: delete the old public `dustinaleksiuk/FoodDriveHq` and create a fresh one. Public
-  or private? (0006 D5 still says private; update it once decided.)
 - Delivery guarantee for outgoing messages, possibly per message type. If the worker crashes
   between handing a message to Twilio or Mailjet and recording that, it can't tell whether
   the message went out. Retry (it may go out twice) or don't (it may be lost)? A lost

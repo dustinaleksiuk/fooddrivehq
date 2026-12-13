@@ -43,7 +43,11 @@ nothing. The charity may pay for hosting later. The options we looked at:
   - A restore test before real data goes in.
   - In phase 1, a seed script rebuilds the demo data, so no backups are needed.
 - **D5: Repo and deploys.**
-  - A private repo, `dustinaleksiuk/fooddrivehq`.
+  - A public repo, `dustinaleksiuk/fooddrivehq`. Nothing in it needs hiding: no secrets
+    (GitHub secret scanning and push protection guard this), no donor or driver data, and
+    security never depends on the design being secret. Public images on GitHub's container
+    registry also let the server pull without a token. Commits use Dustin's GitHub noreply
+    address, not his work email.
   - GitHub Actions builds the image, pushes it to GitHub's container registry, and updates
     the instance if it is running. A stopped instance pulls the latest image when it starts.
   - Actions signs in to AWS through OIDC (a role it assumes), with no long-lived keys.
