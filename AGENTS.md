@@ -17,19 +17,23 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 
 **Deadline:** ready for the September 2027 food drive. Deploy early and often.
 
-## Current status (2026-12-12)
+## Current status (2026-12-13)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
 - Accepted 2026-12-12: 0004 (phases and schedules at the organization level) and 0005
   (access rules, drivers, carry-over). These settled the earlier open questions.
+- Written 2026-12-13, awaiting Dustin's review: `spec/access.qnt` + `access_test.qnt`
+  (roles, scopes, isolation, drivers and links, confirmation, carry-over). Extra rules
+  agreed while writing it are listed in its header comment.
 - No C# code yet. No domain, hosting or CI yet.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
 ## Next steps (in order, confirm with Dustin before starting each)
 
-1. `spec/access.qnt`: roles, scoped assignments, organization isolation, secret links.
+1. Review `spec/access.qnt`; then the phase model (0004) and the `pickups.qnt` changes
+   0005 calls for (per-driver links across areas, confirmed save of driver-without-area).
 2. Walking skeleton: ASP.NET Core app with a health page, Dockerfile, GitHub Actions build
    and deploy, Postgres with automated off-site backups, TLS, the new domain. Needs from
    Dustin: domain name, DNS provider (suggested Cloudflare), host (suggested a DigitalOcean
@@ -55,7 +59,8 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
   "send email" checkbox on the driver form sends it, and re-checking it re-sends (clunky);
   wanted: enter all drivers, then send the emails in one batch, with a way to resend to one
   driver. No automatic reminders (some drivers were volunteered by others and shouldn't be
-  pestered); in-app report only. Being modelled in `spec/access.qnt`.
+  pestered); in-app report only. Modelled in `spec/access.qnt` (batch send, resend,
+  confirm via link); the report's layout is UI.
 
 ## Decisions already made
 
@@ -117,6 +122,8 @@ quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=30 \
   --witnesses wCall wText wStaffCreate wSave wDelete wClaim wUnclaim wComplete wPickedUp wWillNot wIgnored
 ```
 
+The commands for `access.qnt` are in `spec/README.md`.
+
 Conventions used in these specs:
 - Use `quint run` (random simulation) while modelling. Use `quint verify` only when Dustin asks.
 - Typecheck is not enough; always run. Check that every action's witness is observed.
@@ -125,7 +132,14 @@ Conventions used in these specs:
 - Gotchas we hit: `exists` is a built-in name; `Option` is not built in (we define
   `type Option[a] = Some(a) | None`); a `match` whose branches assign different variables won't
   typecheck (guard with `isSome` instead); in tests, `x.fail()` must be the LAST step of a
-  `run` because a failed action leaves no state for `.then`.
+  `run` because a failed action leaves no state for `.then`. Also: `enabled` and `next` are
+  built-in names; a sum-type variant takes ONE argument (wrap several in a tuple); an
+  instance module can't pass the spec's own variant constructors as const values (use
+  plain strings/sets); in `step`, give each `any` branch only the `nondet`s it uses, since
+  shared choices made each step take seconds (the simulator searches a disabled step's
+  choices).
+- Mutation check: after a spec passes, break the rule it guards in a few ways and confirm an
+  invariant catches each one. A first-try pass proves little.
 
 ## Legacy app
 
