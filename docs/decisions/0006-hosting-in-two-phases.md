@@ -1,6 +1,6 @@
 # 0006: Hosting in two phases, domain and backups
 
-Date: 2026-12-13. Status: proposed (agreed in conversation; not yet accepted in writing).
+Date: 2026-12-13. Status: accepted 2026-12-13.
 
 ## Context
 
@@ -22,8 +22,13 @@ nothing. The charity may pay for hosting later. The options we looked at:
   URLs, the Twilio webhooks and the Mailjet sender domain. The product name in the code is
   FoodDriveHQ.
 - **D2: Phase 1, the demo, on a stoppable EC2 instance.**
-  - One small EC2 instance in ca-central-1 runs a Docker Compose stack: the app, Postgres and
-    Caddy (automatic HTTPS). The same Compose file is used for local development.
+  - One t4g.small EC2 instance (ARM) in ca-central-1 runs a hand-written Docker Compose
+    stack: the app, Postgres and Caddy (automatic HTTPS). CI builds an arm64 image. The
+    instance size is easy to change if it proves too small.
+  - Local development and integration tests use .NET Aspire (an AppHost that starts the app,
+    Postgres and local stand-ins such as a mail catcher), with its dashboard for logs and
+    traces. Aspire is not used to deploy: the server's Compose file is written by hand so it
+    stays short and reviewable. Both use the same app image and the same Postgres version.
   - Dustin starts and stops it from GitHub Actions or the AWS console.
   - It shuts itself down after about 4 hours.
   - At boot, a script updates the Route53 record. There is no fixed IP, which AWS bills even
@@ -43,7 +48,8 @@ nothing. The charity may pay for hosting later. The options we looked at:
     the instance if it is running. A stopped instance pulls the latest image when it starts.
   - Actions signs in to AWS through OIDC (a role it assumes), with no long-lived keys.
 - **D6: Infrastructure as code.** All AWS resources are defined in code so the AI can build
-  and change them. OPEN: Terraform or CloudFormation (see PLAN.md).
+  and change them, in Terraform, with its state in an S3 bucket. The AI runs `plan`;
+  Dustin approves each `apply`.
 
 ## Consequences
 

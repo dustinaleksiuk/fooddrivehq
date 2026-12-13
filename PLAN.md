@@ -13,9 +13,9 @@ read, move them to `PLAN-ARCHIVE.md`.
 - Written 2026-12-13, awaiting Dustin's review: `spec/access.qnt` + `access_test.qnt`
   (roles, scopes, isolation, drivers and links, confirmation, carry-over). Extra rules
   agreed while writing it are listed in its header comment.
-- Drafted 2026-12-13, awaiting Dustin's written acceptance: 0006 (hosting in two phases:
-  a stoppable EC2 demo at `demo.citywidefooddrive.org`, then Lightsail; private repo
-  `dustinaleksiuk/fooddrivehq`; backups from phase 2). Agreed in conversation.
+- Accepted 2026-12-13: 0006 (hosting in two phases: a stoppable t4g.small EC2 demo at
+  `demo.citywidefooddrive.org`, then Lightsail; Terraform with state in S3; Aspire for
+  local development only; backups from phase 2).
 - Accepted 2026-12-13: 0007 (one deployable app in modules, no state in process memory,
   outbox and jobs in Postgres, audio in S3).
 - No C# code yet. No hosting or CI yet.
@@ -24,13 +24,18 @@ read, move them to `PLAN-ARCHIVE.md`.
 
 ## Next steps (in order, confirm with Dustin before starting each)
 
+Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (step 1).
+
 1. Review `spec/access.qnt`; then the phase model (0004) and the `pickups.qnt` changes
    0005 calls for (per-driver links across areas, confirmed save of driver-without-area).
-2. Walking skeleton per 0006 phase 1: ASP.NET Core app with a health page, Dockerfile,
-   Compose stack (app + Postgres + Caddy), GitHub Actions build and deploy, the EC2 demo
-   with start/stop and auto-shutdown, Route53 record update at boot. All AWS resources as
-   code. Before starting: settle the open questions below; Dustin sets up AWS CLI access
-   locally (the AI runs plan, Dustin approves each apply) and creates the private repo.
+2. Walking skeleton per 0006 phase 1, in this order:
+   a. Local: solution, Aspire AppHost + ServiceDefaults, the ASP.NET Core app with a health
+      page, Dockerfile (arm64 and amd64). Needs Docker and the .NET 10 SDK installed.
+   b. Server: hand-written `compose.yaml` (app + Postgres + Caddy).
+   c. GitHub: the repo, Actions that build and push the image to GHCR.
+   d. AWS in Terraform (state in S3): the EC2 demo with start/stop and auto-shutdown,
+      Route53 update at boot, OIDC role for Actions. Dustin sets up AWS CLI access first;
+      the AI runs `plan`, Dustin approves each `apply`.
 3. `spec/messaging.qnt` (0007 D4), before any code sends email or SMS through the outbox:
    requests, the outbox, a worker that can crash at any point (before sending, after sending
    but before recording it), and retries. Invariant: no retry repeats a message that was
@@ -43,17 +48,13 @@ read, move them to `PLAN-ARCHIVE.md`.
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- Accept 0006 as written?
-- Infrastructure as code: Terraform (recommended: plan/apply review fits our workflow; state
-  in an S3 bucket) or CloudFormation (no state to manage, AWS only)?
-- Instance size for the demo: t4g.small (ARM, cheaper; CI builds an arm64 image) or t3.small
-  (x86, simplest build)?
+- Repo: delete the old public `dustinaleksiuk/FoodDriveHq` and create a fresh one. Public
+  or private? (0006 D5 still says private; update it once decided.)
 - Delivery guarantee for outgoing messages, possibly per message type. If the worker crashes
   between handing a message to Twilio or Mailjet and recording that, it can't tell whether
   the message went out. Retry (it may go out twice) or don't (it may be lost)? A lost
   sign-in code just gets re-requested; a missed driver alert or a doubled donor text is
   worse. Check whether Twilio and Mailjet offer a way to make a resend harmless before deciding.
-- Spec work (step 1) and the skeleton (step 2) can go in either order; which first?
 
 ## Backlog (wanted, not yet specified)
 

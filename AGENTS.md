@@ -26,8 +26,8 @@ changes), 0003 (phone line messages by phase), 0004 (phases at the organization 
 0005 (access, drivers, carry-over), 0006 (hosting) and 0007 (modular monolith) before
 working. In short:
 
-- **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Mailjet for
-  email, Twilio for calls and SMS. Canada only.
+- **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Aspire for
+  local development only. Mailjet for email, Twilio for calls and SMS. Canada only.
 - **Sign-in:** Google, Microsoft, emailed one-time code. No passwords. Invite-only.
 - **Roles:** scoped assignments (user, role, scope). Platform admin, organization admin,
   organization viewer (read-only stats), region coordinator, area coordinator, call-centre
