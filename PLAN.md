@@ -24,7 +24,7 @@ read, move them to `PLAN-ARCHIVE.md`.
   `tests/FoodDriveHQ.Tests` (xUnit v3 on Microsoft.Testing.Platform; starts the stack through
   Aspire and checks `/health`). Warnings as errors, central package versions, SDK pinned in
   `global.json`. Multi-arch `Dockerfile` (cross-publishes, chiseled non-root runtime image,
-  port 8080). No hosting yet; CI is step 2c.
+  port 8080). CI in step 2c; no hosting yet.
 - Step 2b done 2026-12-13: `deploy/compose.yaml` + `deploy/Caddyfile` (app, Postgres 16,
   Caddy with automatic HTTPS). Settings come from a `.env` file on the server
   (`deploy/.env.example`; never committed). Only Caddy publishes ports. The app's container
@@ -59,16 +59,14 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
 2. Walking skeleton per 0006 phase 1, in this order:
    a. ~~Local: solution, AppHost, app with health page, Dockerfile.~~ Done 2026-12-13.
    b. ~~Server: hand-written `compose.yaml` (app + Postgres 16 + Caddy).~~ Done 2026-12-13.
-   c. GitHub Actions CI: `.github/workflows/ci.yml`, written 2026-12-13, not yet run on
-      GitHub. Agreed with Dustin: pull requests build, test and build the image without
-      pushing; pushes to `main` (and manual runs) also push to
-      `ghcr.io/dustinaleksiuk/fooddrivehq`, only if build and test pass. Tags `latest` and
-      `sha-<short commit>` (version tags: see small follow-ups). `linux/arm64` only, for
-      the t4g demo; phase 2 settles its own architecture (one re:Post report says
-      Lightsail containers may need an amd64-only image). Remaining: the first run on
-      GitHub, then Dustin makes the GHCR package public once, so the server can pull
-      without a token (0006 D5). "Update the instance if it is running" needs AWS, so
-      it belongs to step d.
+   c. ~~GitHub Actions CI.~~ Done 2026-12-13: `.github/workflows/ci.yml`. Pull requests
+      build, test and build the image without pushing; pushes to `main` (and manual runs)
+      also push to `ghcr.io/dustinaleksiuk/fooddrivehq`, only if build and test pass. Tags
+      `latest` and `sha-<short commit>` (version tags: see small follow-ups). `linux/arm64`
+      only, for the t4g demo; phase 2 settles its own architecture (one re:Post report says
+      Lightsail containers may need an amd64-only image). First run green; the GHCR package
+      is public (confirmed by an anonymous pull of the manifest). Actions are pinned by
+      major version, not SHA. "Update the instance if it is running" needs AWS: step d.
    d. AWS in Terraform (state in S3): the EC2 demo with start/stop and auto-shutdown,
       Route53 update at boot, OIDC role for Actions. Dustin sets up AWS CLI access first;
       the AI runs `plan`, Dustin approves each `apply`.
