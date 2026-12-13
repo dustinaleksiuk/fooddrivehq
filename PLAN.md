@@ -47,7 +47,7 @@ read, move them to `PLAN-ARCHIVE.md`.
   `refs/original/`) still hold his work email: never push them; delete them once Dustin
   agrees.
 - Tools installed 2026-12-13: .NET SDK 10.0.116 (Ubuntu `dotnet/backports` PPA), Docker 29
-  and Compose v2. Dustin is in the docker group from his next login.
+  and Compose v2. Dustin is in the docker group (works since his reboot).
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
@@ -61,6 +61,17 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
    a. ~~Local: solution, AppHost, app with health page, Dockerfile.~~ Done 2026-12-13.
    b. ~~Server: hand-written `compose.yaml` (app + Postgres 16 + Caddy).~~ Done 2026-12-13.
    c. GitHub Actions that build and push the image to GHCR (the repo already exists).
+      What's known: the image is `ghcr.io/dustinaleksiuk/fooddrivehq` (the default in
+      `deploy/compose.yaml`); the demo is a t4g (arm64), and the `Dockerfile` already
+      cross-publishes, so buildx can build `linux/arm64` (and `linux/amd64`, if wanted)
+      without emulating the SDK. CI should also run `dotnet build` and `dotnet test` (the
+      test starts Postgres in Docker, which GitHub's Ubuntu runners have). Push with the
+      workflow's `GITHUB_TOKEN` (`packages: write`). A new GHCR package starts private even
+      for a public repo: after the first push, Dustin makes it public once, so the server
+      can pull without a token (0006 D5). To settle with Dustin first: which events build and
+      push (every push to `main`, pull requests build only?), the tags (`latest` plus the
+      commit SHA?), and amd64 too or arm64 only. "Update the instance if it is running"
+      needs AWS, so it belongs to step d.
    d. AWS in Terraform (state in S3): the EC2 demo with start/stop and auto-shutdown,
       Route53 update at boot, OIDC role for Actions. Dustin sets up AWS CLI access first;
       the AI runs `plan`, Dustin approves each `apply`.
