@@ -1,0 +1,71 @@
+# Server stack for the phase 1 demo (decision 0006): the app, Postgres 16 and Caddy.
+# Written by hand on purpose; Aspire runs the stack locally instead.
+#
+# Needs a .env file next to this one, never committed (see .env.example):
+#   POSTGRES_PASSWORD  required
+#   SITE_ADDRESS       the public host name Caddy serves and gets a certificate for
+#   APP_IMAGE          optional, defaults to the latest image on GHCR
+#
+# Deploy: docker compose up -d --wait  (fails if a container doesn't become healthy)
+
+name: fooddrivehq
+
+services:
+  app:
+    image: ${APP_IMAGE:-ghcr.io/dustinaleksiuk/fooddrivehq:latest}
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__fooddrivehq: "Host=postgres;Database=fooddrivehq;Username=fooddrivehq;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The image has no shell or curl; the app probes itself (HealthProbe in ServiceDefaults).
+      test: ["CMD", "dotnet", "FoodDriveHQ.Web.dll", "--health-check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    # No ports: only Caddy reaches the app, over the Compose network.
+
+  postgres:
+    # Keep on 16 to match Lightsail managed Postgres (phase 2).
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fooddrivehq
+      POSTGRES_USER: fooddrivehq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fooddrivehq -d fooddrivehq"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 2s
+    # No ports: not reachable from outside the Compose network.
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data      # certificates: keep them so restarts don't request new ones
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

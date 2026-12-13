@@ -1,3 +1,9 @@
+// Container health check (see HealthProbe): probe the running app and exit, without starting a host.
+if (HealthProbe.IsRequested(args))
+{
+    return await HealthProbe.RunAsync().ConfigureAwait(false);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
@@ -21,3 +27,4 @@ app.MapGet("/", () => Results.Content(
     "text/html"));
 
 await app.RunAsync().ConfigureAwait(false);
+return 0;

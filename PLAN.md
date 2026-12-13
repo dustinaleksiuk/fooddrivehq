@@ -25,6 +25,13 @@ read, move them to `PLAN-ARCHIVE.md`.
   Aspire and checks `/health`). Warnings as errors, central package versions, SDK pinned in
   `global.json`. Multi-arch `Dockerfile` (cross-publishes, chiseled non-root runtime image,
   port 8080). No hosting or CI yet.
+- Step 2b done 2026-12-13: `deploy/compose.yaml` + `deploy/Caddyfile` (app, Postgres 16,
+  Caddy with automatic HTTPS). Settings come from a `.env` file on the server
+  (`deploy/.env.example`; never committed). Only Caddy publishes ports. The app's container
+  health check is the app itself: `dotnet FoodDriveHQ.Web.dll --health-check` (`HealthProbe`
+  in ServiceDefaults, chosen by Dustin over no check or an extra binary), so
+  `docker compose up -d --wait` fails a deploy that never gets healthy. Tested here with
+  `SITE_ADDRESS=localhost`; not yet run on a server.
 - **Postgres 16 everywhere** (AppHost now; Compose and CI when written), because Lightsail
   managed Postgres offers nothing newer (checked 2026-12-13; community support for 16 runs to
   about November 2028). Don't use features from 17 or later.
@@ -52,8 +59,7 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
    0005 calls for (per-driver links across areas, confirmed save of driver-without-area).
 2. Walking skeleton per 0006 phase 1, in this order:
    a. ~~Local: solution, AppHost, app with health page, Dockerfile.~~ Done 2026-12-13.
-   b. Server: hand-written `compose.yaml` (app + Postgres 16 + Caddy). The app image has no
-      shell or curl, so its container health check needs another approach (propose one).
+   b. ~~Server: hand-written `compose.yaml` (app + Postgres 16 + Caddy).~~ Done 2026-12-13.
    c. GitHub Actions that build and push the image to GHCR (the repo already exists).
    d. AWS in Terraform (state in S3): the EC2 demo with start/stop and auto-shutdown,
       Route53 update at boot, OIDC role for Actions. Dustin sets up AWS CLI access first;
