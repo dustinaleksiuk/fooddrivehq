@@ -18,13 +18,16 @@ read, move them to `PLAN-ARCHIVE.md`.
   local development only; backups from phase 2).
 - Accepted 2026-12-13: 0007 (one deployable app in modules, no state in process memory,
   outbox and jobs in Postgres, audio in S3).
+- Accepted 2026-12-13: 0008 (a separate AWS member account "Food Drive HQ", 258442726655,
+  under Dustin's existing account as organization management account; Identity Center
+  sign-in; Terraform in `infra/bootstrap`, `infra/account`, `infra/demo`).
 - Step 2a done 2026-12-13: local walking skeleton. `FoodDriveHQ.slnx` with `src/`
   FoodDriveHQ.AppHost (Aspire 17, local only), FoodDriveHQ.ServiceDefaults, FoodDriveHQ.Web
   (placeholder home page, `/health` that checks Postgres, `/alive`), and
   `tests/FoodDriveHQ.Tests` (xUnit v3 on Microsoft.Testing.Platform; starts the stack through
   Aspire and checks `/health`). Warnings as errors, central package versions, SDK pinned in
   `global.json`. Multi-arch `Dockerfile` (cross-publishes, chiseled non-root runtime image,
-  port 8080). CI in step 2c; no hosting yet.
+  port 8080). CI in step 2c; AWS in progress in step 2d.
 - Step 2b done 2026-12-13: `deploy/compose.yaml` + `deploy/Caddyfile` (app, Postgres 16,
   Caddy with automatic HTTPS). Settings come from a `.env` file on the server
   (`deploy/.env.example`; never committed). Only Caddy publishes ports. The app's container
@@ -46,7 +49,10 @@ read, move them to `PLAN-ARCHIVE.md`.
   config. The local backups of the old history were deleted 2026-12-13 (with Dustin's OK),
   so no commit in the repo holds his work email.
 - Tools installed 2026-12-13: .NET SDK 10.0.116 (Ubuntu `dotnet/backports` PPA), Docker 29
-  and Compose v2. Dustin is in the docker group (works since his reboot).
+  and Compose v2, AWS CLI 2.43 (official installer), Terraform 1.17 (HashiCorp apt repo).
+  `sudo` doesn't work through Claude Code's `!` prefix (no terminal for the password), so
+  Dustin runs `sudo` commands in his own terminal. `aws sso login` must keep running until
+  the browser redirects back to it. Dustin is in the docker group (works since his reboot).
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
@@ -68,8 +74,46 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
       is public (confirmed by an anonymous pull of the manifest). Actions are pinned by
       major version, not SHA. "Update the instance if it is running" needs AWS: step d.
    d. AWS in Terraform (state in S3): the EC2 demo with start/stop and auto-shutdown,
-      Route53 update at boot, OIDC role for Actions. Dustin sets up AWS CLI access first;
-      the AI runs `plan`, Dustin approves each `apply`.
+      Route53 update at boot, OIDC role for Actions. The AI runs `plan`, Dustin approves
+      each `apply`. How to run it: `infra/README.md`. **In progress.**
+      - Done 2026-12-13: AWS CLI 2 and Terraform 1.17 installed. Identity Center user
+        `daleksiuk`, permission set AdministratorAccess (8 h). Member account created (0008);
+        its root user has a password and MFA. CLI profiles: `fooddrivehq` (member account,
+        used for everything) and `fooddrive` (management account; only for the clean-up
+        below). Cleanup of the old `citywidefooddrive.org` setup in the management account,
+        with Dustin's OK: deleted the dangling `api` CNAME (to a Beanstalk app that no
+        longer exists), the `www` record, CloudFront distribution E34BWJ1GYJK3YM, the
+        `www.citywidefooddrive.org` bucket (an old React app; Dustin didn't want a copy),
+        both certificate-validation records and both certificates. **Leave everything
+        `yycfooddrive.org` alone: it serves the live Rails app.**
+      - Applied: `infra/bootstrap` (state bucket `fooddrivehq-tfstate-258442726655`,
+        versioned, encrypted, private, HTTPS only; its own state migrated into it) and
+        `infra/account` (zone `citywidefooddrive.org` Z06498712IS7YF7SXYCNK, US$20/month
+        budget alert to the account's `cwfd-admin` email alias for actual and forecast, GitHub OIDC
+        provider). Both plan clean. The budget email is in a git-ignored `terraform.tfvars`
+        (the repo is public); recreate it from `infra/account/main.tf` on a new machine.
+      - Next, in order:
+        1. Dustin sets the name servers at HostPapa to the new zone's: ns-1319.awsdns-36.org,
+           ns-147.awsdns-18.com, ns-1734.awsdns-24.co.uk, ns-823.awsdns-38.net. Nothing
+           depends on the old zone (it holds only NS and SOA), so there's no downtime.
+           Check with `dig NS citywidefooddrive.org` until the new ones show.
+        2. Then, with Dustin's OK: delete the old zone in the management account
+           (Z0549303FP00A618TGSC), then remove `daleksiuk`'s assignment to the management
+           account (229941336230), so everyday sign-in reaches only the member account.
+        3. `infra/demo`: t4g.small, Ubuntu 24.04 (unattended security updates are on by
+           default; Dustin chose it over Amazon Linux), security group with 80/443 only,
+           no SSH (Session Manager instead), an instance role limited to updating the
+           `demo.` record and reading the app's settings from Parameter Store. Boot script:
+           install Docker, write the Compose files, update the DNS record, write `.env`
+           from Parameter Store (Terraform generates the Postgres password), pull and
+           start. A timer on the instance stops it (not terminate) 4 hours after boot
+           (Dustin: keep it). Done when `https://demo.citywidefooddrive.org/health` is
+           Healthy.
+        4. GitHub Actions: a role for Actions through the OIDC provider, limited to this
+           instance; manual "start demo" and "stop demo" workflows; after CI pushes an
+           image, update the instance if it's running.
+      - Dustin declined the AWS CLI's offer to install AWS agent skills and an MCP server
+        (keeps AWS changes to visible CLI commands and reviewed Terraform plans).
 3. `spec/messaging.qnt` (0007 D4), before any code sends email or SMS through the outbox:
    requests, the outbox, a worker that can crash at any point (before sending, after sending
    but before recording it), and retries. Invariant: no retry repeats a message that was
@@ -96,6 +140,12 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
   Once there are releases, add version tags (e.g. `v1.2.3` from a git tag), and decide
   whether the server should pin a version instead of following `latest`. Do this before
   production (0006 phase 2) at the latest.
+- Keep the app image patched: CI only rebuilds on a commit, so the .NET base image goes
+  stale between commits. Add a weekly scheduled CI rebuild and Dependabot (NuGet, Actions,
+  base images) before production.
+- The management account has three old IAM users (`administrator` from 2017,
+  `serverless`, `silverberry-administrator`) outside this project. Dustin may want to check
+  them for long-lived access keys. Not ours to change.
 
 ## Backlog (wanted, not yet specified)
 

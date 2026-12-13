@@ -480,3 +480,12 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Terraform: providers and local state (state lives in S3; the lock file is committed)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+# Terraform variable values (may hold personal details such as email addresses; the repo is public)
+*.tfvars
