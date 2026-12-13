@@ -43,7 +43,7 @@ nothing. The charity may pay for hosting later. The options we looked at:
     the instance if it is running. A stopped instance pulls the latest image when it starts.
   - Actions signs in to AWS through OIDC (a role it assumes), with no long-lived keys.
 - **D6: Infrastructure as code.** All AWS resources are defined in code so the AI can build
-  and change them. OPEN: Terraform or CloudFormation (see AGENTS.md).
+  and change them. OPEN: Terraform or CloudFormation (see PLAN.md).
 
 ## Consequences
 
