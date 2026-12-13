@@ -43,9 +43,8 @@ read, move them to `PLAN-ARCHIVE.md`.
   deleted. The new public repo https://github.com/dustinaleksiuk/fooddrivehq was created
   and `main` pushed the same day; secret scanning and push protection are on.
   History was rewritten to Dustin's GitHub noreply address, which is set in this repo's git
-  config. Local backups of the old history (branch `backup/pre-email-rewrite` and
-  `refs/original/`) still hold his work email: never push them; delete them once Dustin
-  agrees.
+  config. The local backups of the old history were deleted 2026-12-13 (with Dustin's OK),
+  so no commit in the repo holds his work email.
 - Tools installed 2026-12-13: .NET SDK 10.0.116 (Ubuntu `dotnet/backports` PPA), Docker 29
   and Compose v2. Dustin is in the docker group (works since his reboot).
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
