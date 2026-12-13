@@ -1,0 +1,54 @@
+# 0006: Hosting in two phases, domain and backups
+
+Date: 2026-12-13. Status: proposed (agreed in conversation; not yet accepted in writing).
+
+## Context
+
+Dustin wants to deploy early and show the app while building it. Until the rewrite looks
+likely to succeed, though, it doesn't need to run all the time and should cost almost
+nothing. The charity may pay for hosting later. The options we looked at:
+- AWS App Runner: closed to new customers on 2026-04-30.
+- Cloud Run: no custom domain mapping in the Toronto or Montreal regions, so it would need a
+  paid load balancer.
+- ECS Fargate + RDS + load balancer: too much for this app.
+- Lightsail: a good fit for the long term, but a stopped Lightsail instance is still billed.
+
+## Decision
+
+- **D1: Domain.** `citywidefooddrive.org`, with DNS in Route53, which Dustin already uses.
+  The demo runs at `demo.citywidefooddrive.org`. The app reads its base URL from
+  configuration and never hard-codes it, so a later move to `fooddrivehq.org` means adding
+  the new domain, redirecting the old one permanently, and updating the sign-in redirect
+  URLs, the Twilio webhooks and the Mailjet sender domain. The product name in the code is
+  FoodDriveHQ.
+- **D2: Phase 1, the demo, on a stoppable EC2 instance.**
+  - One small EC2 instance in ca-central-1 runs a Docker Compose stack: the app, Postgres and
+    Caddy (automatic HTTPS). The same Compose file is used for local development.
+  - Dustin starts and stops it from GitHub Actions or the AWS console.
+  - It shuts itself down after about 4 hours.
+  - At boot, a script updates the Route53 record. There is no fixed IP, which AWS bills even
+    while the instance is stopped.
+  - Demo data only. No real donor or driver data.
+- **D3: Phase 2, production, on Lightsail.** Once Dustin commits to the rewrite, the same
+  image runs on a Lightsail container service in ca-central-1 with a Lightsail managed
+  Postgres. Real data goes in only after that move.
+- **D4: Backups start with phase 2.**
+  - Lightsail's daily snapshots (kept 7 days, with point-in-time restore).
+  - A nightly `pg_dump` to an encrypted S3 bucket in ca-west-1 (Calgary), kept about 35 days.
+  - A restore test before real data goes in.
+  - In phase 1, a seed script rebuilds the demo data, so no backups are needed.
+- **D5: Repo and deploys.**
+  - A private repo, `dustinaleksiuk/fooddrivehq`.
+  - GitHub Actions builds the image, pushes it to GitHub's container registry, and updates
+    the instance if it is running. A stopped instance pulls the latest image when it starts.
+  - Actions signs in to AWS through OIDC (a role it assumes), with no long-lived keys.
+- **D6: Infrastructure as code.** All AWS resources are defined in code so the AI can build
+  and change them. OPEN: Terraform or CloudFormation (see AGENTS.md).
+
+## Consequences
+
+- Phase 1 costs about US$2 a month while stopped and about US$15–20 a month if left running.
+  Phase 2 costs about US$25 a month. These are estimates; confirm ca-central-1 prices before
+  creating anything.
+- Twilio webhooks only work while the demo instance is running.
+- The move to phase 2 changes configuration and infrastructure, not the app.

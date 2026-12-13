@@ -26,7 +26,10 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 - Written 2026-12-13, awaiting Dustin's review: `spec/access.qnt` + `access_test.qnt`
   (roles, scopes, isolation, drivers and links, confirmation, carry-over). Extra rules
   agreed while writing it are listed in its header comment.
-- No C# code yet. No domain, hosting or CI yet.
+- Drafted 2026-12-13, awaiting Dustin's written acceptance: 0006 (hosting in two phases:
+  a stoppable EC2 demo at `demo.citywidefooddrive.org`, then Lightsail; private repo
+  `dustinaleksiuk/fooddrivehq`; backups from phase 2). Agreed in conversation.
+- No C# code yet. No hosting or CI yet.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
@@ -34,16 +37,22 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 
 1. Review `spec/access.qnt`; then the phase model (0004) and the `pickups.qnt` changes
    0005 calls for (per-driver links across areas, confirmed save of driver-without-area).
-2. Walking skeleton: ASP.NET Core app with a health page, Dockerfile, GitHub Actions build
-   and deploy, Postgres with automated off-site backups, TLS, the new domain. Needs from
-   Dustin: domain name, DNS provider (suggested Cloudflare), host (suggested a DigitalOcean
-   Toronto droplet), GitHub repo name and owner.
+2. Walking skeleton per 0006 phase 1: ASP.NET Core app with a health page, Dockerfile,
+   Compose stack (app + Postgres + Caddy), GitHub Actions build and deploy, the EC2 demo
+   with start/stop and auto-shutdown, Route53 record update at boot. All AWS resources as
+   code. Before starting: settle the open questions below; Dustin sets up AWS CLI access
+   locally (the AI runs plan, Dustin approves each apply) and creates the private repo.
 3. Sign-in as the first feature, then port the late-pickup flow against `spec/pickups.qnt`.
 4. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- None outstanding. New questions found while writing `spec/access.qnt` go here.
+- Accept 0006 as written?
+- Infrastructure as code: Terraform (recommended: plan/apply review fits our workflow; state
+  in an S3 bucket) or CloudFormation (no state to manage, AWS only)?
+- Instance size for the demo: t4g.small (ARM, cheaper; CI builds an arm64 image) or t3.small
+  (x86, simplest build)?
+- Spec work (step 1) and the skeleton (step 2) can go in either order; which first?
 
 ## Backlog (wanted, not yet specified)
 
@@ -66,7 +75,7 @@ skims code. Don't make him a bottleneck, but never make a real design choice sil
 
 All of them are in `docs/decisions/`. Read 0001 (direction), 0002 (late-pickup behaviour
 changes), 0003 (phone line messages by phase), 0004 (phases at the organization level) and
-0005 (access, drivers, carry-over) before working. In short:
+0005 (access, drivers, carry-over) and 0006 (hosting) before working. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Mailjet for
   email, Twilio for calls and SMS. Canada only.
