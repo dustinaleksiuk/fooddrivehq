@@ -31,10 +31,15 @@ read, move them to `PLAN-ARCHIVE.md`.
    with start/stop and auto-shutdown, Route53 record update at boot. All AWS resources as
    code. Before starting: settle the open questions below; Dustin sets up AWS CLI access
    locally (the AI runs plan, Dustin approves each apply) and creates the private repo.
-3. Sign-in as the first feature, then port the late-pickup flow against `spec/pickups.qnt`.
+3. `spec/messaging.qnt` (0007 D4), before any code sends email or SMS through the outbox:
+   requests, the outbox, a worker that can crash at any point (before sending, after sending
+   but before recording it), and retries. Invariant: no retry repeats a message that was
+   already delivered. Mutation-check it by removing the guard. Settle the open question on
+   delivery guarantees first.
+4. Sign-in as the first feature, then port the late-pickup flow against `spec/pickups.qnt`.
    As part of the port, set the Twilio hotline's fallback URL to static TwiML outside the app
    (0007).
-4. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
+5. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
 
 ## Open questions (ask Dustin; don't decide alone)
 
@@ -43,6 +48,11 @@ read, move them to `PLAN-ARCHIVE.md`.
   in an S3 bucket) or CloudFormation (no state to manage, AWS only)?
 - Instance size for the demo: t4g.small (ARM, cheaper; CI builds an arm64 image) or t3.small
   (x86, simplest build)?
+- Delivery guarantee for outgoing messages, possibly per message type. If the worker crashes
+  between handing a message to Twilio or Mailjet and recording that, it can't tell whether
+  the message went out. Retry (it may go out twice) or don't (it may be lost)? A lost
+  sign-in code just gets re-requested; a missed driver alert or a doubled donor text is
+  worse. Check whether Twilio and Mailjet offer a way to make a resend harmless before deciding.
 - Spec work (step 1) and the skeleton (step 2) can go in either order; which first?
 
 ## Backlog (wanted, not yet specified)
