@@ -93,11 +93,11 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
         provider). Both plan clean. The budget email is in a git-ignored `terraform.tfvars`
         (the repo is public); recreate it from `infra/account/main.tf` on a new machine.
       - Next, in order:
-        1. Dustin sets the name servers at HostPapa to the new zone's: ns-1319.awsdns-36.org,
-           ns-147.awsdns-18.com, ns-1734.awsdns-24.co.uk, ns-823.awsdns-38.net. Nothing
-           depends on the old zone (it holds only NS and SOA), so there's no downtime.
-           Check with `dig NS citywidefooddrive.org` until the new ones show.
-        2. Then, with Dustin's OK: delete the old zone in the management account
+        1. ~~Name servers at HostPapa.~~ Done 2026-12-13: set to the new zone's
+           (ns-1319.awsdns-36.org, ns-147.awsdns-18.com, ns-1734.awsdns-24.co.uk,
+           ns-823.awsdns-38.net); the .org registry showed them about 10 minutes later.
+        2. From 2026-12-14 (once old cached answers have expired), with Dustin's OK:
+           delete the old zone in the management account
            (Z0549303FP00A618TGSC), then remove `daleksiuk`'s assignment to the management
            account (229941336230), so everyday sign-in reaches only the member account.
         3. `infra/demo`: t4g.small, Ubuntu 24.04 (unattended security updates are on by
