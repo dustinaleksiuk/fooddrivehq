@@ -62,6 +62,14 @@ read, move them to `PLAN-ARCHIVE.md`.
 ## Next steps (in order, confirm with Dustin before starting each)
 
 Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (step 1).
+Step 2 is done (2026-12-15). Recommended order from here (2026-12-15): review `access.qnt`
+first (sign-in is built against it, and 0005's `pickups.qnt` changes depend on how access
+treats drivers and links), then the `pickups.qnt` changes, then the delivery-guarantee
+question and `messaging.qnt` (sign-in's emailed code goes through the outbox), then sign-in
+together with the harness that replays Quint traces against the app and Postgres. The
+pickups port needs only the updated `pickups.qnt`; routes (step 5) block nothing.
+Next session: start the `access.qnt` review: run the spec, then walk Dustin through it
+section by section with numbered questions.
 
 1. Review `spec/access.qnt`; then the phase model (0004) and the `pickups.qnt` changes
    0005 calls for (per-driver links across areas, confirmed save of driver-without-area).
