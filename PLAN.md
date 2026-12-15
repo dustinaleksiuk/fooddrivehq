@@ -82,8 +82,8 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
       - Done 2026-12-13: AWS CLI 2 and Terraform 1.17 installed. Identity Center user
         `daleksiuk`, permission set AdministratorAccess (8 h). Member account created (0008);
         its root user has a password and MFA. CLI profiles: `fooddrivehq` (member account,
-        used for everything) and `fooddrive` (management account; only for the clean-up
-        below). Cleanup of the old `citywidefooddrive.org` setup in the management account,
+        used for everything) and `fooddrive` (management account; no longer works since
+        the assignment was removed in item 2). Cleanup of the old `citywidefooddrive.org` setup in the management account,
         with Dustin's OK: deleted the dangling `api` CNAME (to a Beanstalk app that no
         longer exists), the `www` record, CloudFront distribution E34BWJ1GYJK3YM, the
         `www.citywidefooddrive.org` bucket (an old React app; Dustin didn't want a copy),
@@ -99,10 +99,13 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
         1. ~~Name servers at HostPapa.~~ Done 2026-12-13: set to the new zone's
            (ns-1319.awsdns-36.org, ns-147.awsdns-18.com, ns-1734.awsdns-24.co.uk,
            ns-823.awsdns-38.net); the .org registry showed them about 10 minutes later.
-        2. From 2026-12-14 (once old cached answers have expired), with Dustin's OK:
-           delete the old zone in the management account
-           (Z0549303FP00A618TGSC), then remove `daleksiuk`'s assignment to the management
-           account (229941336230), so everyday sign-in reaches only the member account.
+        2. ~~Old zone and management-account sign-in.~~ Done 2026-12-15 with Dustin's OK:
+           deleted the old zone Z0549303FP00A618TGSC (it held only NS and SOA; the .org
+           registry and public resolvers already answered with the new name servers) and
+           removed `daleksiuk`'s assignment to the management account (229941336230).
+           Identity Center sign-in now reaches only the member account; the `fooddrive`
+           CLI profile no longer works. The management account (other domains' zones,
+           billing, Identity Center itself) is reached through its root user (MFA on).
         3. ~~`infra/demo`~~ Done 2026-12-15, and `https://demo.citywidefooddrive.org/health`
            is Healthy. Instance i-07601a8dd49c536b3 in ca-central-1a, data volume, bucket
            `fooddrivehq-demo-258442726655`. How it works and how to restore:
