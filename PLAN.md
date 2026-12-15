@@ -27,7 +27,7 @@ read, move them to `PLAN-ARCHIVE.md`.
   `tests/FoodDriveHQ.Tests` (xUnit v3 on Microsoft.Testing.Platform; starts the stack through
   Aspire and checks `/health`). Warnings as errors, central package versions, SDK pinned in
   `global.json`. Multi-arch `Dockerfile` (cross-publishes, chiseled non-root runtime image,
-  port 8080). CI in step 2c; AWS in progress in step 2d.
+  port 8080). CI in step 2c; AWS in step 2d (done 2026-12-15).
 - Accepted 2026-12-14: 0009 (keep the demo's data: a separate data volume, server files
   from S3 at every boot, a `pg_dump` to S3 at every shutdown, kept 35 days). Supersedes the
   phase 1 part of 0006 D4. The Compose file now keeps data in folders under `DATA_DIR`.
@@ -76,9 +76,9 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
       Lightsail containers may need an amd64-only image). First run green; the GHCR package
       is public (confirmed by an anonymous pull of the manifest). Actions are pinned by
       major version, not SHA. "Update the instance if it is running" needs AWS: step d.
-   d. AWS in Terraform (state in S3): the EC2 demo with start/stop and auto-shutdown,
-      Route53 update at boot, OIDC role for Actions. The AI runs `plan`, Dustin approves
-      each `apply`. How to run it: `infra/README.md`. **In progress.**
+   d. ~~AWS in Terraform (state in S3): the EC2 demo with start/stop and auto-shutdown,
+      Route53 update at boot, OIDC role for Actions.~~ Done 2026-12-15. The AI runs
+      `plan`, Dustin approves each `apply`. How to run it: `infra/README.md`.
       - Done 2026-12-13: AWS CLI 2 and Terraform 1.17 installed. Identity Center user
         `daleksiuk`, permission set AdministratorAccess (8 h). Member account created (0008);
         its root user has a password and MFA. CLI profiles: `fooddrivehq` (member account,
@@ -124,9 +124,13 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
            start. A timer on the instance stops it (not terminate) 4 hours after boot
            (Dustin: keep it). Done when `https://demo.citywidefooddrive.org/health` is
            Healthy.
-        4. GitHub Actions: a role for Actions through the OIDC provider, limited to this
-           instance; manual "start demo" and "stop demo" workflows; after CI pushes an
-           image, update the instance if it's running.
+        4. ~~GitHub Actions.~~ Done 2026-12-15: role `fooddrivehq-github-demo`
+           (`infra/demo/github.tf`), trusted only by jobs in the GitHub environment `demo`,
+           which accepts only `main`. It may start and stop the demo and run one fixed SSM
+           command, `FoodDriveHQ-UpdateDemo` (reruns the boot service). Workflows "Start
+           demo" and "Stop demo" (manual, Actions tab) and CI's `update-demo` job, which
+           skips a stopped demo; logic in `.github/scripts/demo.sh`. All three tested on
+           the real server, and the 4-hour auto-stop fired on time with its backup.
       - Run Command (`aws ssm send-command`) runs scripts with `sh`, and
         `docker compose exec -T` swallows the rest of a script fed on standard input:
         copy a script to a file on the instance and run it with `bash file </dev/null`.
