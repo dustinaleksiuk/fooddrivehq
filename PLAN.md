@@ -4,7 +4,7 @@ Current status, next steps, open questions and backlog. Update it at the end of 
 session. Standing instructions are in `AGENTS.md`. When finished items make this file hard to
 read, move them to `PLAN-ARCHIVE.md`.
 
-## Current status (2026-12-13)
+## Current status (2026-12-15)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
@@ -28,6 +28,9 @@ read, move them to `PLAN-ARCHIVE.md`.
   Aspire and checks `/health`). Warnings as errors, central package versions, SDK pinned in
   `global.json`. Multi-arch `Dockerfile` (cross-publishes, chiseled non-root runtime image,
   port 8080). CI in step 2c; AWS in progress in step 2d.
+- Accepted 2026-12-14: 0009 (keep the demo's data: a separate data volume, server files
+  from S3 at every boot, a `pg_dump` to S3 at every shutdown, kept 35 days). Supersedes the
+  phase 1 part of 0006 D4. The Compose file now keeps data in folders under `DATA_DIR`.
 - Step 2b done 2026-12-13: `deploy/compose.yaml` + `deploy/Caddyfile` (app, Postgres 16,
   Caddy with automatic HTTPS). Settings come from a `.env` file on the server
   (`deploy/.env.example`; never committed). Only Caddy publishes ports. The app's container
@@ -100,7 +103,16 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
            delete the old zone in the management account
            (Z0549303FP00A618TGSC), then remove `daleksiuk`'s assignment to the management
            account (229941336230), so everyday sign-in reaches only the member account.
-        3. `infra/demo`: t4g.small, Ubuntu 24.04 (unattended security updates are on by
+        3. ~~`infra/demo`~~ Done 2026-12-15, and `https://demo.citywidefooddrive.org/health`
+           is Healthy. Instance i-07601a8dd49c536b3 in ca-central-1a, data volume, bucket
+           `fooddrivehq-demo-258442726655`. How it works and how to restore:
+           `infra/README.md`. Verified: the backup and restore test, and a stop and start
+           that kept a marker row, wrote a shutdown backup and mounted the data volume
+           before Docker. The first apply failed partway (EC2 refuses an apostrophe in a
+           security group rule description), so the first instance booted without
+           outbound access and was replaced. Right after a start, a resolver may still
+           hold a "no such name" or old-IP answer for up to 15 minutes. Original scope:
+           t4g.small, Ubuntu 24.04 (unattended security updates are on by
            default; Dustin chose it over Amazon Linux), security group with 80/443 only,
            no SSH (Session Manager instead), an instance role limited to updating the
            `demo.` record and reading the app's settings from Parameter Store. Boot script:
@@ -112,6 +124,9 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
         4. GitHub Actions: a role for Actions through the OIDC provider, limited to this
            instance; manual "start demo" and "stop demo" workflows; after CI pushes an
            image, update the instance if it's running.
+      - Run Command (`aws ssm send-command`) runs scripts with `sh`, and
+        `docker compose exec -T` swallows the rest of a script fed on standard input:
+        copy a script to a file on the instance and run it with `bash file </dev/null`.
       - Dustin declined the AWS CLI's offer to install AWS agent skills and an MCP server
         (keeps AWS changes to visible CLI commands and reviewed Terraform plans).
 3. `spec/messaging.qnt` (0007 D4), before any code sends email or SMS through the outbox:

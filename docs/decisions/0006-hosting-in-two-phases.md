@@ -1,6 +1,6 @@
 # 0006: Hosting in two phases, domain and backups
 
-Date: 2026-12-13. Status: accepted 2026-12-13.
+Date: 2026-12-13. Status: accepted 2026-12-13. The phase 1 part of D4 is superseded by 0009.
 
 ## Context
 

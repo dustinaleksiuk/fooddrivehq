@@ -23,8 +23,8 @@ Read `PLAN.md` next: it holds the current status, next steps, open questions and
 
 All of them are in `docs/decisions/`. Read 0001 (direction), 0002 (late-pickup behaviour
 changes), 0003 (phone line messages by phase), 0004 (phases at the organization level),
-0005 (access, drivers, carry-over), 0006 (hosting), 0007 (modular monolith) and 0008 (AWS
-account layout) before working. In short:
+0005 (access, drivers, carry-over), 0006 (hosting), 0007 (modular monolith), 0008 (AWS
+account layout) and 0009 (keeping the demo's data) before working. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Aspire for
   local development only. Mailjet for email, Twilio for calls and SMS. Canada only.

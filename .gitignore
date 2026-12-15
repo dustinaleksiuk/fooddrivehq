@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# Data from running deploy/compose.yaml locally (DATA_DIR defaults to deploy/data)
+deploy/data/
+
 # User-specific files
 *.rsuser
 *.suo
@@ -486,6 +489,7 @@ $RECYCLE.BIN/
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
 crash.log
 # Terraform variable values (may hold personal details such as email addresses; the repo is public)
 *.tfvars

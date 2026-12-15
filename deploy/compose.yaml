@@ -5,6 +5,8 @@
 #   POSTGRES_PASSWORD  required
 #   SITE_ADDRESS       the public host name Caddy serves and gets a certificate for
 #   APP_IMAGE          optional, defaults to the latest image on GHCR
+#   DATA_DIR           optional, where Postgres data and Caddy certificates live; defaults
+#                      to ./data (on the demo server: the separate data disk, decision 0009)
 #
 # Deploy: docker compose up -d --wait  (fails if a container doesn't become healthy)
 
@@ -38,7 +40,7 @@ services:
       POSTGRES_USER: fooddrivehq
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U fooddrivehq -d fooddrivehq"]
       interval: 10s
@@ -59,13 +61,11 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data      # certificates: keep them so restarts don't request new ones
+      - ${DATA_DIR:-./data}/caddy:/data   # certificates: keep them so restarts don't request new ones
       - caddy-config:/config
     depends_on:
       app:
         condition: service_healthy
 
 volumes:
-  postgres-data:
-  caddy-data:
-  caddy-config:
+  caddy-config:   # only Caddy's last-loaded config; safe to lose
