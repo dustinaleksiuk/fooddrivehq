@@ -4,6 +4,7 @@
 # Pushes to main (and manual runs on main): the same, then push the image to GHCR,
 # tagged `latest` and `sha-<short commit>`. The image is pushed only if build and test pass.
 # The image is linux/arm64 only, for the t4g EC2 demo. Phase 2 (Lightsail) settles its own architecture.
+# Then, if the demo server is running, it pulls the new image (job update-demo).
 
 name: CI
 
@@ -93,3 +94,32 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # After a new image is pushed: if the demo is running, pull it and restart. A stopped demo
+  # pulls the latest image when it next starts.
+  update-demo:
+    name: Update the demo if running
+    needs: image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: demo
+      url: https://demo.citywidefooddrive.org
+    timeout-minutes: 20
+    # One demo operation at a time, shared with the start and stop workflows.
+    concurrency:
+      group: demo
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # to sign in to AWS through OIDC
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::258442726655:role/fooddrivehq-github-demo
+          aws-region: ca-central-1
+
+      - name: Update
+        run: .github/scripts/demo.sh update

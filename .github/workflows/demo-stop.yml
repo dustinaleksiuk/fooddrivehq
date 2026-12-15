@@ -1,0 +1,37 @@
+# Stop the demo server by hand (PLAN.md step 2d item 4). Run it from the Actions tab.
+# The server backs the database up to S3 as it shuts down (decision 0009).
+
+name: Stop demo
+
+on:
+  workflow_dispatch:
+
+# One demo operation at a time, shared with the update job in ci.yml.
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # to sign in to AWS through OIDC
+
+jobs:
+  stop:
+    name: Stop demo
+    # The AWS role only trusts jobs in the `demo` environment, which only accepts main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: demo
+      url: https://demo.citywidefooddrive.org
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::258442726655:role/fooddrivehq-github-demo
+          aws-region: ca-central-1
+
+      - name: Stop
+        run: .github/scripts/demo.sh stop

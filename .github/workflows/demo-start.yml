@@ -1,0 +1,38 @@
+# Start the demo server by hand (PLAN.md step 2d item 4). Run it from the Actions tab.
+# It waits until https://demo.citywidefooddrive.org/health is healthy; the server stops
+# itself 4 hours after boot.
+
+name: Start demo
+
+on:
+  workflow_dispatch:
+
+# One demo operation at a time, shared with the update job in ci.yml.
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # to sign in to AWS through OIDC
+
+jobs:
+  start:
+    name: Start demo
+    # The AWS role only trusts jobs in the `demo` environment, which only accepts main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: demo
+      url: https://demo.citywidefooddrive.org
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::258442726655:role/fooddrivehq-github-demo
+          aws-region: ca-central-1
+
+      - name: Start
+        run: .github/scripts/demo.sh start

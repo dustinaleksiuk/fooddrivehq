@@ -158,6 +158,12 @@ Dustin chose (2026-12-13) to do the skeleton (step 2) before the spec review (st
   Once there are releases, add version tags (e.g. `v1.2.3` from a git tag), and decide
   whether the server should pin a version instead of following `latest`. Do this before
   production (0006 phase 2) at the latest.
+- Production deploys (0006 phase 2), agreed 2026-12-15: a separate AWS role and GitHub
+  environment per environment, never one shared role. Production gets a `production`
+  environment with Dustin's approval required, deploys a chosen version tag rather than
+  whatever just merged, and uses Lightsail calls instead of the demo's start/stop and SSM
+  command. Shared: the OIDC provider (`infra/account`), the image, CI's build and test
+  jobs; maybe the health wait in `.github/scripts/demo.sh`, moved to a shared script then.
 - Keep the app image patched: CI only rebuilds on a commit, so the .NET base image goes
   stale between commits. Add a weekly scheduled CI rebuild and Dependabot (NuGet, Actions,
   base images) before production.
