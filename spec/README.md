@@ -9,6 +9,8 @@ changing code; never edit a spec to match broken code.**
 | `pickups_test.qnt` | Scenario tests for `pickups.qnt` |
 | `access.qnt` | Roles, scopes, isolation, drivers and their links, carry-over (decisions 0001, 0005, 0010) |
 | `access_test.qnt` | Scenario tests for `access.qnt` |
+| `messaging.qnt` | Outgoing messages: the outbox, workers, retries, expiry (decisions 0007 D4, 0012) |
+| `messaging_test.qnt` | Scenario tests for `messaging.qnt` |
 | `legacy/` | Model of the current Rails app, kept as a reference baseline (see its README) |
 
 Planned: `routes.qnt` (routes and missed-food notifications). The phase model is in
@@ -46,6 +48,16 @@ quint run access.qnt --main=access_small --max-samples=5000 --max-steps=50 \
               wAreaCoordDeletesDriver wAreaCoordViewsStats wRegionCoordAssigns \
               wRegionCoordViewsStats wOrgAdminActs wViewerViewsAreaStats wStaffUsesCallCentre \
               wCoordinatorCarriedOver wOffSeasonRevokes wRevokedLink
+```
+
+```bash
+quint typecheck messaging.qnt
+quint test messaging_test.qnt --main=messaging_test
+quint run messaging.qnt --main=messaging_small --max-samples=10000 --max-steps=40 \
+  --invariants noDuplicateWithoutCause noLateSends sentWasDelivered noEarlyGiveUp \
+               oneHolderPerLease attemptsBounded \
+  --witnesses wRequest wSent wRetried wFailedPermanent wFailedOutOfAttempts wExpired \
+              wCrashBeforeSend wCrashAfterSend wLeaseExpired wRecordLostLease wDuplicate
 ```
 
 Expected: tests pass, no invariant violation, every witness observed in > 0 traces.
@@ -132,3 +144,36 @@ choices of a disabled step.
 - UI-only items: the driver cleanup list, "use again" buttons, the duplicate-driver warning
   within an area, the review list of carried-over area coordinators (0010 D5), the
   "already confirmed" page.
+
+## What `messaging.qnt` covers
+
+- Requests written to the outbox; workers that claim a message with a lease token, call
+  the provider and record the outcome, and can crash before or after the call; leases that
+  run out; a slow worker whose lease was taken over (it can neither send nor record).
+- The provider's answers: delivered, transient error, permanent error, and delivered with
+  the answer lost.
+- At least once (0012 D1): `noDuplicateWithoutCause` allows a second delivery only for an
+  attempt that was delivered but never recorded (a crash after the call, a lost answer, or a
+  lease that ran out before recording). Expiry (D2) and the attempt limit (D3).
+- Assumed, not modelled: the worker checks its lease just before the call and the lease
+  outlasts the call's timeout, so checking and calling are one step.
+
+Last run (2026-12-17, Quint 0.35.0): 15 tests passing; 10000 traces of 40 steps, no
+violation (4 seconds); lowest witness `wRetried` at 7%.
+
+Mutation check (2026-12-17): 10 deliberate mistakes, among them sending without checking the
+lease, claiming a message another worker holds, recording without checking the lease,
+reusing lease tokens, sending after expiry, giving up on a transient error or an expired
+lease, retrying a delivered message, and recording a transient error as sent. 9 were caught.
+The one not caught, dropping the attempt-limit check on claim, guards a case that can't
+happen (a message reaching the limit is marked failed at once); `attemptsBounded` would
+catch the harm. The first run also caught a flaw in the spec itself: a worker that stalls
+past its lease after a delivery was counted as "unrecorded" too late. It is now counted when
+the lease runs out.
+
+## What `messaging.qnt` does NOT cover
+
+- Message content, recipients, kinds of message, templates, the per-type setting (0012 D5).
+- Retry timing and backoff; ordering between messages; provider status callbacks.
+- Who requests which message (sign-in, invites, driver confirmations): that belongs to the
+  modules that send them.

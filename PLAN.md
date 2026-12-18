@@ -25,6 +25,11 @@ read, move them to `PLAN-ARCHIVE.md`.
   pickups for now; staff test pickups in Upcoming; purged pickups frozen, their rows kept
   for yearly stats; date rules; phase stays in `pickups.qnt`). 40 tests, 5000 traces
   clean; mutation check 10 of 11 caught (details in `spec/README.md`).
+- 2026-12-17: 0012 accepted (every outgoing message delivered at least once; Twilio and
+  Mailjet offer no safe resend; messages may expire; limited retries). `spec/messaging.qnt`
+  written: outbox, workers with leases that can crash at any point, provider answers,
+  expiry, attempt limit. 15 tests, 10000 traces clean, mutation check 9 of 10 caught (the
+  tenth guards a case that can't happen); details in `spec/README.md`.
 - Accepted 2026-12-13: 0006 (hosting in two phases: a stoppable t4g.small EC2 demo at
   `demo.citywidefooddrive.org`, then Lightsail; Terraform with state in S3; Aspire for
   local development only; backups from phase 2).
@@ -80,7 +85,9 @@ treats drivers and links), then the `pickups.qnt` changes, then the delivery-gua
 question and `messaging.qnt` (sign-in's emailed code goes through the outbox), then sign-in
 together with the harness that replays Quint traces against the app and Postgres. The
 pickups port needs only the updated `pickups.qnt`; routes (step 5) block nothing.
-Next session: the delivery-guarantee question, then `messaging.qnt` (step 3).
+Next session: sign-in (step 4), together with the harness that replays Quint traces against
+the app and Postgres. Settle with Dustin first how the harness works and what sign-in needs
+from `access.qnt` and `messaging.qnt`.
 
 1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). ~~The phase model (0004) and the
    `pickups.qnt` changes.~~ Done 2026-12-17 (0011).
@@ -155,11 +162,7 @@ Next session: the delivery-guarantee question, then `messaging.qnt` (step 3).
         copy a script to a file on the instance and run it with `bash file </dev/null`.
       - Dustin declined the AWS CLI's offer to install AWS agent skills and an MCP server
         (keeps AWS changes to visible CLI commands and reviewed Terraform plans).
-3. `spec/messaging.qnt` (0007 D4), before any code sends email or SMS through the outbox:
-   requests, the outbox, a worker that can crash at any point (before sending, after sending
-   but before recording it), and retries. Invariant: no retry repeats a message that was
-   already delivered. Mutation-check it by removing the guard. Settle the open question on
-   delivery guarantees first.
+3. ~~`spec/messaging.qnt` (0007 D4).~~ Done 2026-12-17 (0012).
 4. Sign-in as the first feature, then port the late-pickup flow against `spec/pickups.qnt`.
    As part of the port, set the Twilio hotline's fallback URL to static TwiML outside the app
    (0007).
@@ -167,11 +170,6 @@ Next session: the delivery-guarantee question, then `messaging.qnt` (step 3).
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- Delivery guarantee for outgoing messages, possibly per message type. If the worker crashes
-  between handing a message to Twilio or Mailjet and recording that, it can't tell whether
-  the message went out. Retry (it may go out twice) or don't (it may be lost)? A lost
-  sign-in code just gets re-requested; a missed driver alert or a doubled donor text is
-  worse. Check whether Twilio and Mailjet offer a way to make a resend harmless before deciding.
 - Logging (raised 2026-12-16): where should the app's logs go? Locally Aspire's dashboard
   shows them; on the demo and in production they need a home (container logs, CloudWatch,
   or something else), with cost and donor personal data in mind.
