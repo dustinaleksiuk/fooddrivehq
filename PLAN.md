@@ -30,6 +30,10 @@ read, move them to `PLAN-ARCHIVE.md`.
   written: outbox, workers with leases that can crash at any point, provider answers,
   expiry, attempt limit. 15 tests, 10000 traces clean, mutation check 9 of 10 caught (the
   tenth guards a case that can't happen); details in `spec/README.md`.
+- Accepted 2026-12-18: 0013 (testing that the code follows the specs: Quint traces replayed
+  against the app and Postgres with a full-state comparison after every step; refusal
+  outcomes for outside requests; drift fails the build; Stryker.NET weekly; never against
+  AWS). Built together with sign-in.
 - Accepted 2026-12-13: 0006 (hosting in two phases: a stoppable t4g.small EC2 demo at
   `demo.citywidefooddrive.org`, then Lightsail; Terraform with state in S3; Aspire for
   local development only; backups from phase 2).
@@ -86,8 +90,9 @@ question and `messaging.qnt` (sign-in's emailed code goes through the outbox), t
 together with the harness that replays Quint traces against the app and Postgres. The
 pickups port needs only the updated `pickups.qnt`; routes (step 5) block nothing.
 Next session: sign-in (step 4), together with the harness that replays Quint traces against
-the app and Postgres. Settle with Dustin first how the harness works and what sign-in needs
-from `access.qnt` and `messaging.qnt`.
+the app and Postgres. How the harness works is in 0013 (accepted 2026-12-18). Order:
+change `access.qnt` so outside requests record an outcome (0013 D5) and agree it with
+Dustin, then sign-in with trace replay and the drift checks (0013 D1-D4). Settle with Dustin what sign-in needs from `access.qnt` and `messaging.qnt`.
 
 1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). ~~The phase model (0004) and the
    `pickups.qnt` changes.~~ Done 2026-12-17 (0011).
@@ -163,7 +168,10 @@ from `access.qnt` and `messaging.qnt`.
       - Dustin declined the AWS CLI's offer to install AWS agent skills and an MCP server
         (keeps AWS changes to visible CLI commands and reviewed Terraform plans).
 3. ~~`spec/messaging.qnt` (0007 D4).~~ Done 2026-12-17 (0012).
-4. Sign-in as the first feature, then port the late-pickup flow against `spec/pickups.qnt`.
+4. Sign-in as the first feature, with the conformance harness (0013 D1-D5), then port the
+   late-pickup flow against `spec/pickups.qnt` (with its refusal outcomes, 0013 D5). After
+   sign-in: invariants as SQL checks and constraints (D6), a first Stryker.NET run by hand
+   (D7), and the weekly long run (D8).
    As part of the port, set the Twilio hotline's fallback URL to static TwiML outside the app
    (0007).
 5. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
@@ -184,7 +192,7 @@ from `access.qnt` and `messaging.qnt`.
   random choices). Fine for now; trim if it gets in the way.
 
 - Tests share the local Postgres data volume with development. Give tests their own
-  (throwaway) database before any test writes data.
+  (throwaway) database before any test writes data. Part of 0013 D8.
 - Image version tags. CI (step 2c) tags images `latest` and `sha-<short commit>` only.
   Once there are releases, add version tags (e.g. `v1.2.3` from a git tag), and decide
   whether the server should pin a version instead of following `latest`. Do this before

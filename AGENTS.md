@@ -25,8 +25,9 @@ All of them are in `docs/decisions/`. Read 0001 (direction), 0002 (late-pickup b
 changes), 0003 (phone line messages by phase), 0004 (phases at the organization level),
 0005 (access, drivers, carry-over), 0006 (hosting), 0007 (modular monolith), 0008 (AWS
 account layout), 0009 (keeping the demo's data), 0010 (one area per driver record, links
-end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details) and 0012
-(messages delivered at least once) before working. In short:
+end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 0012
+(messages delivered at least once) and 0013 (testing that the code follows the specs) before
+working. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Aspire for
   local development only. Mailjet for email, Twilio for calls and SMS. Canada only.
@@ -65,8 +66,8 @@ Drivers' per-area pickup lists are **not** routes.
    (context, decision, consequences). Don't rewrite accepted records; supersede them.
 3. **Small, reviewable changes.** One concern per commit or PR. Commit only when Dustin asks.
 4. **Gates (once code exists):** build with warnings as errors, unit tests, model-based tests
-   replaying Quint traces against the real service and Postgres, Playwright acceptance tests,
-   Twilio contract tests. All must pass before merge.
+   replaying Quint traces against the real service and Postgres (how: 0013), Playwright
+   acceptance tests, Twilio contract tests. All must pass before merge.
 5. **Keep `PLAN.md` current.** Update its status, next steps and open questions at the end of
    each working session. Change this file only when a standing instruction changes.
 
