@@ -7,7 +7,7 @@ changing code; never edit a spec to match broken code.**
 |---|---|
 | `pickups.qnt` | Late-pickup lifecycle for the new system (decisions D1–D4 in `docs/decisions/0002-*`) |
 | `pickups_test.qnt` | Scenario tests for `pickups.qnt` |
-| `access.qnt` | Roles, scopes, isolation, drivers and their links, carry-over (decisions 0001, 0005) |
+| `access.qnt` | Roles, scopes, isolation, drivers and their links, carry-over (decisions 0001, 0005, 0010) |
 | `access_test.qnt` | Scenario tests for `access.qnt` |
 | `legacy/` | Model of the current Rails app, kept as a reference baseline (see its README) |
 
@@ -31,14 +31,17 @@ quint typecheck access.qnt
 quint test access_test.qnt --main=access_test
 quint run access.qnt --main=access_small --max-samples=5000 --max-steps=50 \
   --invariants assignmentsWellFormed oneOrgPerUser platformAdminExists structureConsistent \
-               driverAreasInOrg linkIffAreas linksUnique revokedLinkSeesNothing confirmedHasLink \
-               coordinatorsInOwnOrg isolation readOnlyRolesStayReadOnly noEscalation \
-               areaCoordConfined regionCoordConfined newEventClearsAreaLevel \
+               linkOnlyForLiveDrivers noLinksInOffSeason linksUnique revokedLinkSeesNothing \
+               confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnOrg isolation \
+               readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined \
+               regionCoordConfined \
   --witnesses wAssign wUnassign wSetStaffActive wCreateRegion wDeleteRegion wCreateArea \
-              wDeleteArea wMoveArea wAddDriver wRemoveDriver wDeleteDriver wReissueLink \
+              wDeleteArea wMoveArea wAddDriver wUseAgain wDeleteDriver wReplaceLink \
               wSendConfirmations wResendConfirmation wViewArea wViewStats wUseCallCentre \
-              wStartEvent wDriverConfirms wAreaCoordAddsDriver wRegionCoordAssigns wOrgAdminActs \
-              wViewerViewsStats wStaffUsesCallCentre wDriverInTwoAreas wDriverUsedAgain wRevokedLink
+              wStartEvent wEnterOffSeason wOffSeasonByDate wDriverConfirms wAreaCoordAddsDriver \
+              wAreaCoordDeletesDriver wAreaCoordViewsStats wRegionCoordAssigns \
+              wRegionCoordViewsStats wOrgAdminActs wViewerViewsAreaStats wStaffUsesCallCentre \
+              wCoordinatorCarriedOver wOffSeasonRevokes wRevokedLink
 ```
 
 Expected: tests pass, no invariant violation, every witness observed in > 0 traces.
@@ -66,22 +69,34 @@ witness `wComplete` at 0.6%.
   area. One permission rule, `allowed`, guards every operation; state preconditions are in
   `canRun`.
 - Invites (a user is their email), regions and areas (create, delete, move), staff active
-  flag, viewers, the call centre as one "use" operation.
-- Drivers: one link across areas, adding and removing per area, deletion rights, link
-  reissue and revocation, confirmation emails (batch and resend) and confirming via the link.
-- A new event (Off-season -> Upcoming) ending area coordinators and driver areas, with last
-  event's areas kept for "use again" and cleanup.
+  flag, viewers, the call centre as one "use" operation, stats at organization, region and
+  area level.
+- Drivers (0010): each record belongs to one area for good and is managed from it (add, use
+  again, replace the link, confirmation emails in a batch or one at a time with the same
+  link, delete). A link stays the same all event unless it is replaced; replacing it means
+  confirming again. Confirming via the link. Deleting an area deletes its drivers.
+- Phases reduced to two: in an event, and Off-season. Entering Off-season ends every driver
+  link in the organization; starting the next event changes no assignment.
+- The last platform admin can't be removed; the last organization admin can't remove their
+  own role.
 
 Invariants split in two kinds. State invariants (one organization per user, structure
-consistency, link rules). Cross-checks on the last operation (`isolation`, `noEscalation`,
-`areaCoordConfined`, `regionCoordConfined`, `readOnlyRolesStayReadOnly`,
-`newEventClearsAreaLevel`) are written independently of `allowed`, so a mistake in the
-permission rule shows up as a violation. Checked by mutation on 2026-12-13: nine deliberate
-mistakes in the rule (for example, area coordinators appointing area coordinators, moving
-an area with rights over only one region) were each caught.
+consistency, link rules, no links in Off-season, confirmation only through the current
+link). Cross-checks on the last operation
+(`isolation`, `noEscalation`, `noSelfLockout`, `areaCoordConfined`, `regionCoordConfined`,
+`readOnlyRolesStayReadOnly`) are written independently of `allowed`, so a mistake in the
+permission rule shows up as a violation.
 
-Last run (2026-12-13, Quint 0.35.0): 38 tests passing; 5000 traces of 50 steps, no
-violation; lowest witness `wAreaCoordAddsDriver` at 3.7%.
+Mutation check (2026-12-17, after 0010): 18 deliberate mistakes, for example an area
+coordinator deleting drivers anywhere in their region, region coordinators seeing
+organization stats, Off-season (by hand or by date) leaving links alive, deleting an area
+leaving its drivers, a replaced link keeping its confirmation, an old link still
+confirming. 17 were caught by an invariant. The one not caught, starting an event while one is running,
+changes nothing in this model (a new event only sets the phase); a scenario test covers it.
+The 2026-12-13 check of the earlier version caught nine of nine.
+
+Last run (2026-12-17, Quint 0.35.0): 54 tests passing; 5000 traces of 50 steps, no
+violation; lowest witness `wAreaCoordDeletesDriver` at 0.8%.
 
 Simulation note: each branch of `step` draws only the random choices it needs. Shared
 choices across all branches made every step take seconds, because the simulator searches the
@@ -91,8 +106,10 @@ choices of a disabled step.
 
 - How sign-in works (Google, Microsoft, emailed code): a user is assumed to be a verified
   email. Invite expiry: there is none (0005 D5).
-- Phases (0004): reduced to `StartEvent`. Pickups, and what an area's page shows beyond
+- Phases (0004): reduced to in an event and Off-season, entered by hand or when the
+  optional date arrives (dates themselves aren't modelled). Pickups, and what an area's page shows beyond
   "can see it". Postgres row-level security (the spec states the rule it must enforce).
 - Creating organizations, phone configuration, the stats freeze and the purge.
-- UI-only items: the driver cleanup list, "use again" buttons, phone-number matching when
-  adding a driver (modelled as choosing an existing driver), the delete-driver message.
+- UI-only items: the driver cleanup list, "use again" buttons, the duplicate-driver warning
+  within an area, the review list of carried-over area coordinators (0010 D5), the
+  "already confirmed" page.

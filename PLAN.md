@@ -4,15 +4,22 @@ Current status, next steps, open questions and backlog. Update it at the end of 
 session. Standing instructions are in `AGENTS.md`. When finished items make this file hard to
 read, move them to `PLAN-ARCHIVE.md`.
 
-## Current status (2026-12-15)
+## Current status (2026-12-17)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
 - Accepted 2026-12-12: 0004 (phases and schedules at the organization level) and 0005
   (access rules, drivers, carry-over). These settled the earlier open questions.
-- Written 2026-12-13, awaiting Dustin's review: `spec/access.qnt` + `access_test.qnt`
-  (roles, scopes, isolation, drivers and links, confirmation, carry-over). Extra rules
-  agreed while writing it are listed in its header comment.
+- Written 2026-12-13: `spec/access.qnt` + `access_test.qnt` (roles, scopes, isolation,
+  drivers and links, confirmation, carry-over).
+- Review of `access.qnt` done 2026-12-17. Dustin's answers produced 0010 (accepted
+  2026-12-17): one area per driver record; a link lasts the event unless replaced on purpose
+  (replacing means confirming again; "resend" sends the same link); links end at Off-season
+  (by hand or by the optional date) and "use again" issues a fresh one; area coordinators
+  carry over between events (review list for region coordinators and above); deleting an
+  area deletes its drivers; stats at every level; the last organization admin can't remove
+  their own role. `spec/access.qnt` reworked to match: 54 tests, 5000 traces clean,
+  mutation check 17 of 18 caught (details in `spec/README.md`).
 - Accepted 2026-12-13: 0006 (hosting in two phases: a stoppable t4g.small EC2 demo at
   `demo.citywidefooddrive.org`, then Lightsail; Terraform with state in S3; Aspire for
   local development only; backups from phase 2).
@@ -68,11 +75,13 @@ treats drivers and links), then the `pickups.qnt` changes, then the delivery-gua
 question and `messaging.qnt` (sign-in's emailed code goes through the outbox), then sign-in
 together with the harness that replays Quint traces against the app and Postgres. The
 pickups port needs only the updated `pickups.qnt`; routes (step 5) block nothing.
-Next session: start the `access.qnt` review: run the spec, then walk Dustin through it
-section by section with numbered questions.
+Next session: the phase model (0004) and the `pickups.qnt` changes (step 1), starting with
+the open question on area coordinators and late pickups.
 
-1. Review `spec/access.qnt`; then the phase model (0004) and the `pickups.qnt` changes
-   0005 calls for (per-driver links across areas, confirmed save of driver-without-area).
+1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). Next: the phase model (0004) and the
+   `pickups.qnt` changes: the confirmed save of driver-without-area (0005 D16), and
+   whether area coordinators dispatch drivers to pickups (open question below). The
+   per-driver links across areas that 0005 called for are dropped (0010).
 2. Walking skeleton per 0006 phase 1, in this order:
    a. ~~Local: solution, AppHost, app with health page, Dockerfile.~~ Done 2026-12-13.
    b. ~~Server: hand-written `compose.yaml` (app + Postgres 16 + Caddy).~~ Done 2026-12-13.
@@ -161,6 +170,20 @@ section by section with numbered questions.
   the message went out. Retry (it may go out twice) or don't (it may be lost)? A lost
   sign-in code just gets re-requested; a missed driver alert or a doubled donor text is
   worse. Check whether Twilio and Mailjet offer a way to make a resend harmless before deciding.
+- Logging (raised 2026-12-16): where should the app's logs go? Locally Aspire's dashboard
+  shows them; on the demo and in production they need a home (container logs, CloudWatch,
+  or something else), with cost and donor personal data in mind.
+- .NET 11 (raised 2026-12-16): Dustin would prefer the latest version. Check whether it is
+  released or only in preview, what its support period is (odd releases are STS) compared
+  with the September 2027 drive, and whether Aspire, the chiseled images and our packages
+  support it. Today: .NET SDK 10.0.116, pinned in `global.json`.
+
+- Area coordinators and late pickups (raised 2026-12-17): Dustin said area coordinators
+  assign drivers to late pickups in their area. Today (Rails and `pickups.qnt`) drivers
+  claim pickups themselves through their link, and coordinators aren't in the system. Do
+  coordinators assign, drivers claim, or both? And what does a coordinator see of a pickup:
+  address and notes only, or the donor's phone number from the call too? Settle before the
+  `pickups.qnt` changes.
 
 ## Small follow-ups
 
@@ -199,3 +222,27 @@ section by section with numbered questions.
   driver. No automatic reminders (some drivers were volunteered by others and shouldn't be
   pestered); in-app report only. Modelled in `spec/access.qnt` (batch send, resend,
   confirm via link); the report's layout is UI.
+- **Rolodex (directory of everyone involved).** Raised by Dustin 2026-12-17. One place to
+  see who does what in the drive and how to reach them: organization admins, region
+  coordinators, area coordinators, call-centre staff, drivers, maybe route contacts. Most
+  useful at the organization level (e.g. all region coordinators at a glance), but each
+  level should see the people relevant to it. It reads from the role assignments in
+  `spec/access.qnt` (and drivers' areas), so it mostly needs no new data beyond contact
+  details. Questions to settle before specifying it:
+  1. Who sees whom? Possible rule: you see everyone in your scope and above it (an area
+     coordinator sees their area's drivers, their region coordinator and the organization
+     admins), and organization-level people see everyone. Can an organization viewer see it?
+  2. Which contact details: name, email, phone? People sign in with an email, but drivers
+     and route contacts never sign in; do we store a phone for everyone?
+  3. Are drivers and route contacts in it, or only people with roles?
+  4. Consent and privacy: volunteers' phone numbers shown to other volunteers. Do people
+     opt in, or can they hide their phone? Unlike donor data it isn't purged after the
+     drive (it carries over with "use again", 0005), so say so in the retention rules.
+  5. Export (CSV, printable list) for coordinators who want it offline?
+  Belongs in the Access module; the visibility rule goes into `spec/access.qnt` as a
+  query with an invariant (no one sees contacts outside the rule; organizations stay
+  isolated).
+- **Self-service sign-up and closing an organization** (Dustin, 2026-12-17; low priority).
+  A new food drive signs up and runs itself without a platform admin; an organization can
+  be closed by its own admins through a proper "close organization" operation with its own
+  data rules (0010 D8 is why removing the last admin is refused instead).
