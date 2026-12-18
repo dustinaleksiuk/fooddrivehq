@@ -243,6 +243,17 @@ from `access.qnt` and `messaging.qnt`.
   address and notes, never the donor's phone number. Questions to settle then: can they
   take a pickup back from a driver, record the outcome for a driver, move a pickup to
   another area, and does the driver get a text or email?
+- **MCP server** (Dustin, 2026-12-18; for future consideration). Let people use their own
+  AI agents to work with the system (for example a coordinator asking for their area's
+  drivers who haven't confirmed, or staff checking pickups). Questions to settle before
+  specifying it:
+  1. Which operations it offers: read-only first, or changes too?
+  2. Sign-in: MCP clients authorize with OAuth; it must grant exactly the user's own
+     assignments, through the same permission rule as the web app (0010: one set of roles,
+     one rule), never a broader service account.
+  3. Donor personal data reaching third-party AI services: allowed for staff, or kept out?
+     Retention (0004 D8) can't reach data copied into someone's agent.
+  4. Auditing what agents did, and rate limits.
 - **Self-service sign-up and closing an organization** (Dustin, 2026-12-17; low priority).
   A new food drive signs up and runs itself without a platform admin; an organization can
   be closed by its own admins through a proper "close organization" operation with its own
