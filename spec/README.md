@@ -5,14 +5,14 @@ changing code; never edit a spec to match broken code.**
 
 | File | What it is |
 |---|---|
-| `pickups.qnt` | Late-pickup lifecycle for the new system (decisions D1–D4 in `docs/decisions/0002-*`) |
+| `pickups.qnt` | Late-pickup lifecycle and the organization's phases for the new system (decisions 0002, 0004, 0005 D16, 0011) |
 | `pickups_test.qnt` | Scenario tests for `pickups.qnt` |
 | `access.qnt` | Roles, scopes, isolation, drivers and their links, carry-over (decisions 0001, 0005, 0010) |
 | `access_test.qnt` | Scenario tests for `access.qnt` |
 | `legacy/` | Model of the current Rails app, kept as a reference baseline (see its README) |
 
-Planned: the phase model from decision 0004 (in `pickups.qnt` or its own module),
-`routes.qnt` (routes and missed-food notifications).
+Planned: `routes.qnt` (routes and missed-food notifications). The phase model is in
+`pickups.qnt` (0011 D7); it may move to a shared module when routes need it.
 
 ## Running
 
@@ -20,10 +20,14 @@ Planned: the phase model from decision 0004 (in `pickups.qnt` or its own module)
 cd spec
 quint typecheck pickups.qnt
 quint test pickups_test.qnt --main=pickups_test
-quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=30 \
+quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=40 \
   --invariants validationsHold driverOnlyOnActionablePickups driverMatchesArea awaitingHasNoArea \
-               noLostUpdates noPickupsWhileClosed \
-  --witnesses wCall wText wStaffCreate wSave wDelete wClaim wUnclaim wComplete wPickedUp wWillNot wIgnored
+               noLostUpdates createdOnlyWhenAllowed phaseMatchesEvent datesInOrder datesAlwaysWin \
+               endedEventsPurged noPurgeWhileRunning purgedStayFrozen noAreaOnlyConfirmed \
+  --witnesses wCall wText wStaffCreate wStaffCreateUpcoming wSave wDelete wClaim wUnclaim wComplete \
+              wPickedUp wWillNot wIgnored wAssignedToStaff wNoAreaConfirmed wCreateEvent wSecondEvent \
+              wSetPhase wSetDates wOpenByDate wClosedByDate wOffSeasonByDate wOffSeasonByHand \
+              wPurgeByHand wReopenedAfterPurge
 ```
 
 ```bash
@@ -45,22 +49,37 @@ quint run access.qnt --main=access_small --max-samples=5000 --max-steps=50 \
 ```
 
 Expected: tests pass, no invariant violation, every witness observed in > 0 traces.
-Last run (2026-12-11, Quint 0.35.0): 15 tests passing; 5000 traces, no violation; lowest
-witness `wComplete` at 0.6%.
+Last run of `pickups.qnt` (2026-12-17, Quint 0.35.0): 40 tests passing; 5000 traces of 40
+steps, no violation (about 6 minutes); lowest witness `wNoAreaConfirmed` at 0.9%.
 
 ## What `pickups.qnt` covers
 
-- Calls and texts creating pickups while the event is open, assigned to the least-loaded
-  active staff member.
-- Staff creating, editing (open page, then save; stale saves rejected) and deleting pickups.
-- Drivers claiming, releasing and completing pickups in their area.
+- The organization's phase (0004): Upcoming, Open, Closed, Off-season; successive events;
+  the three optional dates, counted in days, which always win; manual moves; Off-season by
+  hand or by date, which ends the event and purges it; the manual purge in Closed. Purged
+  pickups are frozen (0011 D3).
+- Calls and texts creating pickups while Open, assigned to the least-loaded active staff
+  member. Staff creating pickups by hand in Upcoming (testing) and Open.
+- Staff editing (open page, then save; stale saves rejected) and deleting pickups; the
+  confirmed save of a driver without an area (0005 D16).
+- Drivers claiming, releasing and completing pickups in their area (coordinators don't
+  assign, 0011 D1).
 - Pickup validity rules.
+
+Mutation check (2026-12-17, after 0011): 11 deliberate mistakes, for example
+calls recorded in Upcoming, staff creating pickups in Closed, Off-season without a purge, a
+manual purge in Open, purged pickups still editable, no confirmation for a driver without an
+area, a date ignored after a manual move, dates out of order, a new event during an event.
+10 were caught by an invariant. The one not caught, accepting a date in the past, breaks no
+state rule (such a date never fires, the same as clearing it); the scenario test
+`pastDateRejectedTest` covers it.
 
 ## What it does NOT cover
 
-- Multiple organizations or events, regions, roles and permissions (→ `access.qnt`).
+- Several organizations, regions, roles and permissions, driver links (→ `access.qnt`).
 - Addresses beyond "has an address", duplicate detection, recordings, message text, emails,
-  dashboards, the caller-facing response when the event is not open.
+  dashboards, phone configuration and what callers hear in each phase (0004 D3), the
+  stats freeze, the warning when a manual move would be undone by a date.
 - Routes and notifications (→ `routes.qnt`).
 
 ## What `access.qnt` covers

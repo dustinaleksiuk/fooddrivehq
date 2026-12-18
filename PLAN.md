@@ -20,6 +20,11 @@ read, move them to `PLAN-ARCHIVE.md`.
   area deletes its drivers; stats at every level; the last organization admin can't remove
   their own role. `spec/access.qnt` reworked to match: 54 tests, 5000 traces clean,
   mutation check 17 of 18 caught (details in `spec/README.md`).
+- 2026-12-17: the phase model (0004) and 0005 D16 worked into `spec/pickups.qnt`, with
+  0011 (accepted 2026-12-17: drivers claim and coordinators don't assign or see late
+  pickups for now; staff test pickups in Upcoming; purged pickups frozen, their rows kept
+  for yearly stats; date rules; phase stays in `pickups.qnt`). 40 tests, 5000 traces
+  clean; mutation check 10 of 11 caught (details in `spec/README.md`).
 - Accepted 2026-12-13: 0006 (hosting in two phases: a stoppable t4g.small EC2 demo at
   `demo.citywidefooddrive.org`, then Lightsail; Terraform with state in S3; Aspire for
   local development only; backups from phase 2).
@@ -75,13 +80,10 @@ treats drivers and links), then the `pickups.qnt` changes, then the delivery-gua
 question and `messaging.qnt` (sign-in's emailed code goes through the outbox), then sign-in
 together with the harness that replays Quint traces against the app and Postgres. The
 pickups port needs only the updated `pickups.qnt`; routes (step 5) block nothing.
-Next session: the phase model (0004) and the `pickups.qnt` changes (step 1), starting with
-the open question on area coordinators and late pickups.
+Next session: the delivery-guarantee question, then `messaging.qnt` (step 3).
 
-1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). Next: the phase model (0004) and the
-   `pickups.qnt` changes: the confirmed save of driver-without-area (0005 D16), and
-   whether area coordinators dispatch drivers to pickups (open question below). The
-   per-driver links across areas that 0005 called for are dropped (0010).
+1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). ~~The phase model (0004) and the
+   `pickups.qnt` changes.~~ Done 2026-12-17 (0011).
 2. Walking skeleton per 0006 phase 1, in this order:
    a. ~~Local: solution, AppHost, app with health page, Dockerfile.~~ Done 2026-12-13.
    b. ~~Server: hand-written `compose.yaml` (app + Postgres 16 + Caddy).~~ Done 2026-12-13.
@@ -178,14 +180,10 @@ the open question on area coordinators and late pickups.
   with the September 2027 drive, and whether Aspire, the chiseled images and our packages
   support it. Today: .NET SDK 10.0.116, pinned in `global.json`.
 
-- Area coordinators and late pickups (raised 2026-12-17): Dustin said area coordinators
-  assign drivers to late pickups in their area. Today (Rails and `pickups.qnt`) drivers
-  claim pickups themselves through their link, and coordinators aren't in the system. Do
-  coordinators assign, drivers claim, or both? And what does a coordinator see of a pickup:
-  address and notes only, or the donor's phone number from the call too? Settle before the
-  `pickups.qnt` changes.
-
 ## Small follow-ups
+
+- `pickups.qnt` simulation takes about 6 minutes for 5000 traces (the save form's many
+  random choices). Fine for now; trim if it gets in the way.
 
 - Tests share the local Postgres data volume with development. Give tests their own
   (throwaway) database before any test writes data.
@@ -242,6 +240,11 @@ the open question on area coordinators and late pickups.
   Belongs in the Access module; the visibility rule goes into `spec/access.qnt` as a
   query with an invariant (no one sees contacts outside the rule; organizations stay
   isolated).
+- **Coordinators assign drivers to late pickups** (0011 D1; not needed today). One more
+  operation in `pickups.qnt`; pickups are stored the same way. Coordinators would see
+  address and notes, never the donor's phone number. Questions to settle then: can they
+  take a pickup back from a driver, record the outcome for a driver, move a pickup to
+  another area, and does the driver get a text or email?
 - **Self-service sign-up and closing an organization** (Dustin, 2026-12-17; low priority).
   A new food drive signs up and runs itself without a platform admin; an organization can
   be closed by its own admins through a proper "close organization" operation with its own

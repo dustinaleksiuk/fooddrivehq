@@ -77,10 +77,14 @@ Installed: Quint 0.35.0 (`quint` on PATH via nvm). The `quint-modeling`, `quint-
 cd spec
 quint typecheck pickups.qnt
 quint test pickups_test.qnt --main=pickups_test
-quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=30 \
+quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=40 \
   --invariants validationsHold driverOnlyOnActionablePickups driverMatchesArea awaitingHasNoArea \
-               noLostUpdates noPickupsWhileClosed \
-  --witnesses wCall wText wStaffCreate wSave wDelete wClaim wUnclaim wComplete wPickedUp wWillNot wIgnored
+               noLostUpdates createdOnlyWhenAllowed phaseMatchesEvent datesInOrder datesAlwaysWin \
+               endedEventsPurged noPurgeWhileRunning purgedStayFrozen noAreaOnlyConfirmed \
+  --witnesses wCall wText wStaffCreate wStaffCreateUpcoming wSave wDelete wClaim wUnclaim wComplete \
+              wPickedUp wWillNot wIgnored wAssignedToStaff wNoAreaConfirmed wCreateEvent wSecondEvent \
+              wSetPhase wSetDates wOpenByDate wClosedByDate wOffSeasonByDate wOffSeasonByHand \
+              wPurgeByHand wReopenedAfterPurge
 ```
 
 The commands for `access.qnt` are in `spec/README.md`.
