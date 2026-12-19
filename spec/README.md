@@ -137,13 +137,19 @@ confirming. 17 were caught by an invariant. The one not caught, starting an even
 changes nothing in this model (a new event only sets the phase); a scenario test covers it.
 The 2026-12-13 check of the earlier version caught nine of nine.
 
+Mutation check, scripted since 2026-12-18: `python3 spec/mutate_access.py` (about 2 minutes;
+`python3 spec/mutate_access.py 3 9` runs only those). It changes a temporary copy, never
+`access.qnt` itself, and fails if a mutation is not caught (unless marked as changing
+nothing reachable) or its text no longer matches the spec.
+
 Mutation check of the outcome model (2026-12-18, 0014): 13 deliberate mistakes, for example
 state rules checked before permission, a refused request still applied, any issued token
 accepted, the last-admin and one-food drive rules dropped, a repeated "use again"
 issuing a new link, the call centre open to anyone, an uninvited email signing in. 12
 were caught (the sign-in one only after `onlyInvitedSignIn` was added). The one not caught,
 ignoring a driver's status when matching a link, changes nothing: a deleted driver never
-has a link.
+has a link. The script adds a 14th: starting an event while one runs changes nothing in this
+model (only the phase is set); `eventStartsOnlyFromOffSeasonTest` covers it.
 
 Last run (2026-12-18, Quint 0.35.0): 61 tests passing; 10000 traces of 50 steps, no
 violation (about a minute); every witness reached, lowest `wNotTakingPart` and
