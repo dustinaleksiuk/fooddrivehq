@@ -9,6 +9,8 @@ changing code; never edit a spec to match broken code.**
 | `pickups_test.qnt` | Scenario tests for `pickups.qnt` |
 | `access.qnt` | Roles, scopes, isolation, drivers and their links, carry-over (decisions 0001, 0005, 0010) |
 | `access_test.qnt` | Scenario tests for `access.qnt` |
+| `signin.qnt` | Signing in: emailed codes, Google and Microsoft, sessions (decision 0017) |
+| `signin_test.qnt` | Scenario tests for `signin.qnt` |
 | `messaging.qnt` | Outgoing messages: the outbox, workers, retries, expiry (decisions 0007 D4, 0012) |
 | `messaging_test.qnt` | Scenario tests for `messaging.qnt` |
 | `legacy/` | Model of the current Rails app, kept as a reference baseline (see its README) |
@@ -42,7 +44,8 @@ quint run access.qnt --main=access_small --max-samples=10000 --max-steps=50 \
                readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined \
                regionCoordConfined refusedChangesNothing platformAdminNeverForbidden \
                otherFoodDrivesOnlyForbidden revokedLinkRefused onlyInvitedSignIn \
-  --witnesses wAssign wUnassign wSetStaffActive wCreateRegion wDeleteRegion wCreateArea \
+               onlyPlatformAdminsCreateFoodDrives \
+  --witnesses wCreateFoodDrive wAssign wUnassign wSetStaffActive wCreateRegion wDeleteRegion wCreateArea \
               wDeleteArea wMoveArea wAddDriver wUseAgain wDeleteDriver wReplaceLink \
               wSendConfirmations wResendConfirmation wViewArea wViewStats wUseCallCentre \
               wStartEvent wEnterOffSeason wOffSeasonByDate wDriverConfirms wOpenLink wSignIn \
@@ -52,6 +55,20 @@ quint run access.qnt --main=access_small --max-samples=10000 --max-steps=50 \
               wForbidden wNotFound wLastPlatformAdmin wLastFoodDriveAdmin wRegionHasAreas \
               wInOffSeason wNotTakingPart wOtherFoodDrive wLinkInvalid wNotInvited \
               wEventAlreadyStarted wNoEventRunning wForbiddenOtherFoodDrive wForbiddenNoRole wRevokedLinkRefused wRepeat
+```
+
+```bash
+quint typecheck signin.qnt
+quint test signin_test.qnt --main=signin_test
+quint run signin.qnt --main=signin_small --max-samples=10000 --max-steps=40 \
+  --invariants oneWaitingCodePerEmail triesBounded codesLimited messagesExpireWithCode \
+               sameAnswerForEveryone codesOnlyToInvited codeSignInSound \
+               sessionsOnlyForProvenInvited sessionUseSound signedOutStaysOut \
+               wrongTryCounted sessionRenewed \
+  --witnesses wCodeSent wUninvitedAsks wTooManyRequests wCancelsOldCode wCodeSignIn wWrongCode \
+              wCodeDies wOldCodeRefused wExpiredCodeRefused wCodeNotInvited wProviderSignIn \
+              wEmailNotVerified wProviderNotInvited wUseSession wSessionIdledOut wSignOut \
+              wSignedOutRefused
 ```
 
 ```bash
@@ -151,9 +168,17 @@ ignoring a driver's status when matching a link, changes nothing: a deleted driv
 has a link. The script adds a 14th: starting an event while one runs changes nothing in this
 model (only the phase is set); `eventStartsOnlyFromOffSeasonTest` covers it.
 
-Last run (2026-12-18, Quint 0.35.0): 61 tests passing; 10000 traces of 50 steps, no
-violation (about a minute); every witness reached, lowest `wNotTakingPart` and
-`wAreaCoordDeletesDriver` at about 0.13%. At 5000 traces these were reached only a few
+Food drives created by platform admins (2026-12-18, 0017 D9; mutations 15-19 in
+`mutate_access.py`): 5 deliberate mistakes
+(anyone creating one, a region, an event or a role in a food drive that doesn't exist, a
+food drive admin creating one). 4 caught, the role case only after `structureConsistent`
+gained a check that doesn't reuse `scopeLive`. The one not caught, letting a food drive
+admin create their own food drive, can't happen: nobody but a platform admin holds a role
+in a food drive that doesn't exist yet.
+
+Last run (2026-12-18, Quint 0.35.0): 63 tests passing; 10000 traces of 50 steps, no
+violation (about a minute); every witness reached, lowest `wNotTakingPart` at 0.12% and
+`wAreaCoordDeletesDriver` at 0.17%. At 5000 traces these were reached only a few
 times, hence 10000.
 
 Simulation note: requests always happen now, and random ones are mostly refused, so `step`
@@ -166,16 +191,58 @@ choices of a disabled step.
 
 ## What `access.qnt` does NOT cover
 
-- How sign-in works (Google, Microsoft, emailed code): a user is assumed to be a verified
-  email, and `signIn` only checks the invite. Sessions aren't modelled: every request is
-  checked against the current assignments (0014 D7). Invite expiry: there is none (0005 D5).
+- How sign-in works (Google, Microsoft, emailed code) and sessions: `signin.qnt`. Here a
+  user is a verified email, and `signIn` only checks the invite; every request is checked
+  against the current assignments (0014 D7). Invite expiry: there is none (0005 D5).
 - Phases (0004): reduced to in an event and Off-season, entered by hand or when the
   optional date arrives (dates themselves aren't modelled). Pickups, and what an area's page shows beyond
   "can see it". Postgres row-level security (the spec states the rule it must enforce).
-- Creating food drives, phone configuration, the stats freeze and the purge.
+- Closing a food drive (backlog), phone configuration, the stats freeze and the purge.
 - UI-only items: the driver cleanup list, "use again" buttons, the duplicate-driver warning
   within an area, the review list of carried-over area coordinators (0010 D5), the
   "already confirmed" page.
+
+## What `signin.qnt` covers
+
+- The emailed code (0017 D1-D5): asking for one (counted against the hourly limit, invited
+  or not; only invited emails get a code; a new code cancels the old one), typing it in
+  (only the newest, unexpired, unused code of that email works, once; wrong tries are
+  counted and the fifth kills it; every failure gives the same answer).
+- Google and Microsoft (D6) as one step: the provider says whether the email is verified.
+- Sessions (D7): created by a sign-in, renewed on each use, ended by sign-out or by 90 days
+  unused.
+- `invited` (from `access.qnt`) changes at any time, as do the clock and the outbox handoff
+  of the code email, which carries the code's expiry (0012 D2).
+
+Some refused requests change state: a wrong try is counted on the code, and a request
+under the limit is counted even when the email isn't invited. Cross-checks compare the
+step with the state before it (`prev`), written independently of the rules: the request
+answer doesn't depend on invitation (`sameAnswerForEveryone`, against a separate log of
+answered requests), codes only go to invited emails, a code signs in only if it is the
+email's newest, live, unused one, sessions only for proven invited emails, sessions only
+work while live, signed out stays out.
+
+The small instance uses 3 tries and 3 requests an hour (the real values are 5 and 5) so
+the simulator reaches the limits often; the scenario tests use the real values.
+
+Mutation check (2026-12-18): 17 deliberate mistakes, for example a code sent to an
+uninvited email, telling an uninvited email so, the old code not cancelled, the limit off
+by one, refused requests counted (an address could be locked out), expiry off by one,
+wrong tries not counted, a cancelled code or another email's code accepted, a code not
+used up, a provider sign-in ignoring verification or the invite, sessions that never idle
+out or survive sign-out, a code email that outlives its code, a session not renewed. The
+first run caught 15 by an invariant and all 17 by the invariants and tests together;
+`wrongTryCounted` and `sessionRenewed` were then added and catch the last two.
+
+Last run (2026-12-18, Quint 0.35.0): 17 tests passing; 10000 traces of 40 steps, no
+violation (3 seconds); lowest witness `wCodeNotInvited` at about 6%.
+
+## What `signin.qnt` does NOT cover
+
+- The per-IP request limit (0017 D4), cookies and redirects, the code's digits (a code is
+  an ID), how Google and Microsoft decide an email is verified, the email's text.
+- Delivery of the code email (`messaging.qnt`).
+- Who is invited and what a signed-in user may do (`access.qnt`).
 
 ## What `messaging.qnt` covers
 

@@ -14,8 +14,10 @@
  *     (2026-12-13)
  *   - a region with live areas can't be deleted (2026-12-13)
  *   - the last platform admin can't be removed (nobody could fix that) (2026-12-13)
- * Not modelled: how sign-in works (Google, Microsoft, emailed code). A user IS their
- * verified email, so signing in grants exactly that email's assignments.
+ *   - only platform admins create food drives (2026-12-18, decision 0017)
+ * How someone proves they own an email (Google, Microsoft, emailed code) and sessions are
+ * in signin.qnt (0017). Here a user IS their verified email, so signing in grants exactly
+ * that email's assignments.
  *
  * Requests from outside (signed-in users, drivers on their links, signing in) always happen
  * and record an outcome, Ok or Refused(reason); a refused request changes nothing
@@ -82,6 +84,8 @@ module access {
   // allowed(state, user, op); refusal(state, user, op) adds the state rules and decides
   // the outcome of every request.
   type Op =
+    // food drives (0017 D9): platform admins only; a new food drive starts in Off-season
+    | CreateFoodDrive(FoodDriveId)
     // people
     | Assign(Assignment)                 // also how invites happen
     | Unassign(Assignment)
@@ -113,7 +117,7 @@ module access {
   // then the rest, so someone outside their reach never learns whether a thing exists.
   type Reason =
     | Forbidden           // outside the actor's reach, or the actor holds no fitting role
-    | NotFound            // the region, area, driver or staff role doesn't exist (any more)
+    | NotFound            // the food drive, region, area, driver or staff role doesn't exist (any more)
     | LastPlatformAdmin   // removing the last platform admin
     | LastFoodDriveAdmin  // the last food drive admin removing their own role (0010 D8)
     | RegionHasAreas      // deleting a region that still has live areas
@@ -139,6 +143,7 @@ module access {
   const PLATFORM_ADMINS: Set[UserId]   // initial platform admins; at least one
 
   type State = {
+    foodDrives: FoodDriveId -> Slot,   // never Deleted yet: closing a food drive is backlog
     assignments: Set[Assignment],
     inactiveStaff: Set[(UserId, FoodDriveId)],
     phases: FoodDriveId -> Phase,
@@ -185,6 +190,8 @@ module access {
 
   pure def isSome(o: Option[a]): bool = match o { | Some(_) => true | None => false }
 
+  pure def foodDriveLive(st: State, o: FoodDriveId): bool =
+    st.foodDrives.keys().contains(o) and st.foodDrives.get(o) == Live
   pure def regionLive(st: State, r: RegionId): bool = st.regions.get(r).status == Live
   pure def areaLive(st: State, a: AreaId): bool = st.areas.get(a).status == Live
 
@@ -206,7 +213,7 @@ module access {
 
   pure def scopeLive(st: State, sc: Scope): bool = match sc {
     | Platform => true
-    | FoodDriveScope(_) => true
+    | FoodDriveScope(o) => foodDriveLive(st, o)
     | RegionScope(r) => regionLive(st, r)
     | AreaScope(a) => areaLive(st, a)
   }
@@ -323,6 +330,7 @@ module access {
   // the spec (decision 0014), not refused.
 
   pure def expressible(st: State, op: Op): bool = match op {
+    | CreateFoodDrive(o) => st.foodDrives.get(o) == NotCreated
     | Assign(x) => wellFormed(x)
     | Unassign(x) => wellFormed(x)
     | CreateRegion(x) => st.regions.get(x._1).status == NotCreated
@@ -346,7 +354,11 @@ module access {
   pure def liveArea(st: State, a: AreaId): Option[Reason] =
     if (areaLive(st, a)) None else Some(NotFound)
 
+  pure def liveFoodDrive(st: State, o: FoodDriveId): Option[Reason] =
+    if (foodDriveLive(st, o)) None else Some(NotFound)
+
   pure def stateRefusal(st: State, op: Op): Option[Reason] = match op {
+    | CreateFoodDrive(_) => None
     | Assign(x) =>
         if (not(scopeLive(st, x.scope))) Some(NotFound)
         // a user works within one food drive (0001)
@@ -358,7 +370,7 @@ module access {
           Some(LastPlatformAdmin)
         else None
     | SetStaffActive(x) => if (hasRoleOn(st, x._1, Staff, FoodDriveScope(x._2))) None else Some(NotFound)
-    | CreateRegion(_) => None
+    | CreateRegion(x) => liveFoodDrive(st, x._2)
     | DeleteRegion(r) =>
         if (not(regionLive(st, r))) Some(NotFound)
         else if (AREAS.exists(a => areaLive(st, a) and areaRegion(st, a) == r)) Some(RegionHasAreas)
@@ -385,15 +397,20 @@ module access {
     | ResendConfirmation(id) => driverWithLink(st, id)
     | ViewArea(a) => liveArea(st, a)
     | ViewStats(sc) => if (scopeLive(st, sc)) None else Some(NotFound)
-    | UseCallCentre(_) => None
+    | UseCallCentre(o) => liveFoodDrive(st, o)
     // An event starts once, from Off-season (Off-season -> Upcoming); not a repeat.
-    | StartEvent(o) => if (inEvent(st, o)) Some(EventAlreadyStarted) else None
-    | EnterOffSeason(o) => if (inEvent(st, o)) None else Some(NoEventRunning)
+    | StartEvent(o) =>
+        if (not(foodDriveLive(st, o))) Some(NotFound)
+        else if (inEvent(st, o)) Some(EventAlreadyStarted) else None
+    | EnterOffSeason(o) =>
+        if (not(foodDriveLive(st, o))) Some(NotFound)
+        else if (inEvent(st, o)) None else Some(NoEventRunning)
   }
 
   // --- operations: the permission rule (0005 D1-D4, 0010)
 
   pure def allowed(st: State, u: UserId, op: Op): bool = match op {
+    | CreateFoodDrive(_) => governs(st, u, Platform)
     | Assign(x) => governs(st, u, requiredScope(st, x))
     | Unassign(x) => governs(st, u, requiredScope(st, x))
     | SetStaffActive(x) => governs(st, u, FoodDriveScope(x._2))
@@ -451,6 +468,8 @@ module access {
   }
 
   pure def apply(st: State, op: Op): State = match op {
+    // phases start as Off-season (init), so a new food drive has no event yet (0004)
+    | CreateFoodDrive(o) => { ...st, foodDrives: st.foodDrives.set(o, Live) }
     | Assign(x) => { ...st, assignments: st.assignments.union(Set(x)) }
     | Unassign(x) => { ...st,
         assignments: st.assignments.exclude(Set(x)),
@@ -498,6 +517,7 @@ module access {
   // --- facts recorded in the ghost variable
 
   pure def targetFoodDrives(st: State, op: Op): Set[FoodDriveId] = match op {
+    | CreateFoodDrive(o) => Set(o)
     | Assign(x) => Set(scopeFoodDrive(st, x.scope)).exclude(Set(NO_FOOD_DRIVE))
     | Unassign(x) => Set(scopeFoodDrive(st, x.scope)).exclude(Set(NO_FOOD_DRIVE))
     | SetStaffActive(x) => Set(x._2)
@@ -548,6 +568,7 @@ module access {
   }
 
   pure def opName(op: Op): str = match op {
+    | CreateFoodDrive(_) => "CreateFoodDrive"
     | Assign(_) => "Assign" | Unassign(_) => "Unassign" | SetStaffActive(_) => "SetStaffActive"
     | CreateRegion(_) => "CreateRegion" | DeleteRegion(_) => "DeleteRegion"
     | CreateArea(_) => "CreateArea" | DeleteArea(_) => "DeleteArea" | MoveArea(_) => "MoveArea"
@@ -560,9 +581,10 @@ module access {
 
   // ------------------------------------------------------------------ state machine
 
-  // Every food drive starts in Off-season: it has no current event yet (0004).
+  // No food drive exists yet; each starts in Off-season when created (0004).
   action init = all {
     s' = {
+      foodDrives: FOOD_DRIVES.mapBy(_ => NotCreated),
       assignments: PLATFORM_ADMINS.map(u => { user: u, role: PlatformAdmin, scope: Platform }),
       inactiveStaff: Set(),
       phases: FOOD_DRIVES.mapBy(_ => OffSeason),
@@ -688,6 +710,7 @@ module access {
   }
 
   action requests(ahead: bool): bool = any {
+    { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  request(u, CreateFoodDrive(o), ahead) },
     { nondet u = actors.oneOf()  nondet x = ALL_ASSIGNMENTS.oneOf()  request(u, Assign(x), ahead) },
     { nondet u = actors.oneOf()  nondet x = s.assignments.oneOf()  request(u, Unassign(x), ahead) },
     { nondet u = actors.oneOf()  nondet u2 = USERS.oneOf()  nondet o = FOOD_DRIVES.oneOf()
@@ -746,6 +769,10 @@ module access {
 
   // Nothing live points at a region or area that isn't live.
   val structureConsistent = and {
+    REGIONS.forall(r => regionLive(s, r) implies foodDriveLive(s, regionFoodDrive(s, r))),
+    FOOD_DRIVES.forall(o => inEvent(s, o) implies foodDriveLive(s, o)),
+    s.assignments.forall(x => x.role != PlatformAdmin implies
+      s.foodDrives.get(scopeFoodDrive(s, x.scope)) == Live),
     AREAS.forall(a => areaLive(s, a) implies regionLive(s, areaRegion(s, a))),
     s.assignments.forall(x => scopeLive(s, x.scope)),
     DRIVERS.forall(id => s.drivers.get(id).status == Live implies areaLive(s, driverArea(s, id))),
@@ -861,6 +888,7 @@ module access {
      rec.actorRoles.contains(RegionCoordinator)) implies match rec.op {
       | Assign(x) => x.role == AreaCoordinator and inOwnRegions
       | Unassign(x) => x.role == AreaCoordinator and inOwnRegions
+      | CreateFoodDrive(_) => false
       | SetStaffActive(_) => false
       | CreateRegion(_) => false
       | DeleteRegion(_) => false
@@ -882,6 +910,12 @@ module access {
       | StartEvent(_) => false
       | EnterOffSeason(_) => false
     }
+  })
+
+  // Only platform admins create food drives (0017 D9).
+  val onlyPlatformAdminsCreateFoodDrives = lastOpOk(rec => match rec.op {
+    | CreateFoodDrive(_) => rec.actorRoles.contains(PlatformAdmin)
+    | _ => true
   })
 
   // --- Outcomes (0013 D5)
@@ -914,6 +948,7 @@ module access {
   // --- Witnesses (each should be reached in > 0 traces)
 
   def done(name: str): bool = lastAction == name and lastResult == Ok
+  val wCreateFoodDrive = done("CreateFoodDrive")
   val wAssign = done("Assign")
   val wUnassign = done("Unassign")
   val wSetStaffActive = done("SetStaffActive")

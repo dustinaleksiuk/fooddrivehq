@@ -28,6 +28,8 @@ module access_test {
   // Both food drives are in an event.
   run setup =
     init
+      .then(actOk("pat", CreateFoodDrive("fd1")))
+      .then(actOk("pat", CreateFoodDrive("fd2")))
       .then(actOk("pat", CreateRegion(("r1", "fd1"))))
       .then(actOk("pat", CreateRegion(("r2", "fd1"))))
       .then(actOk("pat", CreateRegion(("r3", "fd2"))))
@@ -93,6 +95,22 @@ module access_test {
     setup
       .then(actOk("olive", Assign(asg("rita", FoodDriveAdmin, FoodDriveScope("fd1")))))
       .then(actOk("olive", Unassign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
+
+  // --- Food drives (0017 D9)
+
+  run onlyPlatformAdminCreatesFoodDriveTest =
+    init
+      .then(actOk("pat", CreateFoodDrive("fd1")))
+      .expect(s.foodDrives.get("fd1") == Live and s.phases.get("fd1") == OffSeason)
+      .then(actOk("pat", Assign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
+      .then(act("olive", CreateFoodDrive("fd2"))).expect(refusedWith(Forbidden))
+
+  run uncreatedFoodDriveNotFoundTest =
+    init
+      .then(act("pat", StartEvent("fd1"))).expect(refusedWith(NotFound))
+      .then(act("pat", CreateRegion(("r1", "fd1")))).expect(refusedWith(NotFound))
+      .then(act("pat", Assign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1"))))).expect(refusedWith(NotFound))
+      .then(act("pat", UseCallCentre("fd1"))).expect(refusedWith(NotFound))
 
   // --- Isolation
 

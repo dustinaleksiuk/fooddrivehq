@@ -27,7 +27,7 @@ linkOnlyForLiveDrivers noLinksInOffSeason linksUnique revokedLinkSeesNothing
 confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnFoodDrive isolation
 readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined regionCoordConfined
 refusedChangesNothing platformAdminNeverForbidden otherFoodDrivesOnlyForbidden
-revokedLinkRefused onlyInvitedSignIn
+revokedLinkRefused onlyInvitedSignIn onlyPlatformAdminsCreateFoodDrives
 """.split()
 
 # (number, what the mistake is, exact text in access.qnt, replacement, can it be caught?)
@@ -87,8 +87,25 @@ MUTATIONS = [
      "    lastResult' = if (s.assignments.exists(x => x.user == u)) Ok else Refused(NotInvited),",
      "    lastResult' = Ok,", "caught"),
     (14, "an event started while one is running",
-     "    | StartEvent(o) => if (inEvent(st, o)) Some(EventAlreadyStarted) else None",
-     "    | StartEvent(o) => None", "equivalent"),
+     "        else if (inEvent(st, o)) Some(EventAlreadyStarted) else None",
+     "        else None", "equivalent"),
+    # Food drives created by platform admins (0017 D9)
+    (15, "anyone may create a food drive",
+     "    | CreateFoodDrive(_) => governs(st, u, Platform)",
+     "    | CreateFoodDrive(_) => true", "caught"),
+    (16, "a food drive admin may create a food drive (nobody holds a role in one not yet created)",
+     "    | CreateFoodDrive(_) => governs(st, u, Platform)",
+     "    | CreateFoodDrive(o) => governs(st, u, FoodDriveScope(o))", "equivalent"),
+    (17, "a region created in a food drive that doesn't exist",
+     "    | CreateRegion(x) => liveFoodDrive(st, x._2)",
+     "    | CreateRegion(x) => None", "caught"),
+    (18, "an event started in a food drive that doesn't exist",
+     """        if (not(foodDriveLive(st, o))) Some(NotFound)
+        else if (inEvent(st, o)) Some(EventAlreadyStarted) else None""",
+     "        if (inEvent(st, o)) Some(EventAlreadyStarted) else None", "caught"),
+    (19, "a role given in a food drive that doesn't exist",
+     "    | FoodDriveScope(o) => foodDriveLive(st, o)",
+     "    | FoodDriveScope(o) => true", "caught"),
 ]
 
 
