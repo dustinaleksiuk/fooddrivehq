@@ -108,15 +108,15 @@ jobs:
             type=sha
 
       # Build into the runner's Docker, where the smoke test runs it. Pushed below, unchanged.
+      # Only a local tag here: the smoke test pulls the deployed `latest`, which would
+      # overwrite a local `latest` tag on this build and push the old image back (it did once).
       - name: Build
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
           load: true
-          tags: |
-            fooddrivehq-smoke:candidate
-            ${{ steps.meta.outputs.tags }}
+          tags: fooddrivehq-smoke:candidate
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -127,12 +127,22 @@ jobs:
       - name: Smoke test
         run: .github/scripts/smoke-test.sh fooddrivehq-smoke:candidate ${{ env.IMAGE }}:latest
 
+      # Tag the tested image only now, and refuse to push anything built from another commit.
       - name: Push
         if: env.PUSH == 'true'
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
+          REVISION: ${{ github.sha }}
         run: |
-          for tag in $TAGS; do docker push "$tag"; done
+          for tag in $TAGS; do
+            docker tag fooddrivehq-smoke:candidate "$tag"
+            built=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$tag")
+            if [ "$built" != "$REVISION" ]; then
+              echo "::error::$tag is from commit '$built', expected $REVISION; not pushing"
+              exit 1
+            fi
+            docker push "$tag"
+          done
 
   # After a new image is pushed: if the demo is running, pull it and restart. A stopped demo
   # pulls the latest image when it next starts.

@@ -114,6 +114,9 @@ read, move them to `PLAN-ARCHIVE.md`.
   Caddy and that the app logged no errors, and only then pushes the image it tested.
   The smoke test took 19 s in CI. Recorded as 0020 (accepted 2026-12-19): the repository must stay
   public for the free arm64 runner.
+  Its first run on `main` (#7) pushed the old image back as `latest`: the smoke test's pull of
+  the deployed `latest` overwrote the local tag on the new build. Fixed in the next pull
+  request (the build gets only a local tag; the push step tags it and checks its commit).
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
