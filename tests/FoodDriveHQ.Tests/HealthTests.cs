@@ -11,7 +11,7 @@ public class HealthTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         var appHost = await DistributedApplicationTestingBuilder
-            .CreateAsync<Projects.FoodDriveHQ_AppHost>(cancellationToken);
+            .CreateAsync<Projects.FoodDriveHQ_AppHost>(["--Postgres:Throwaway=true"], cancellationToken);
         await using var app = await appHost.BuildAsync(cancellationToken).WaitAsync(Timeout, cancellationToken);
         await app.StartAsync(cancellationToken).WaitAsync(Timeout, cancellationToken);
 

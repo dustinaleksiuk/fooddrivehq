@@ -4,8 +4,15 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
 var postgres = builder.AddPostgres("postgres")
-    .WithImageTag("16")
-    .WithDataVolume();
+    .WithImageTag("16");
+
+// Development keeps its data in a volume. Tests start the AppHost with
+// `--Postgres:Throwaway=true`: a fresh container with no volume, removed when the test ends,
+// so tests never see or change development data (0013 D8).
+if (!bool.TryParse(builder.Configuration["Postgres:Throwaway"], out var throwaway) || !throwaway)
+{
+    postgres.WithDataVolume();
+}
 
 var database = postgres.AddDatabase("fooddrivehq");
 

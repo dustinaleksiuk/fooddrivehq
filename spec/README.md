@@ -21,67 +21,16 @@ Planned: `routes.qnt` (routes and missed-food notifications). The phase model is
 ## Running
 
 ```bash
-cd spec
-quint typecheck pickups.qnt
-quint test pickups_test.qnt --main=pickups_test
-quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=40 \
-  --invariants validationsHold driverOnlyOnActionablePickups driverMatchesArea awaitingHasNoArea \
-               noLostUpdates createdOnlyWhenAllowed phaseMatchesEvent datesInOrder datesAlwaysWin \
-               endedEventsPurged noPurgeWhileRunning purgedStayFrozen noAreaOnlyConfirmed \
-  --witnesses wCall wText wStaffCreate wStaffCreateUpcoming wSave wDelete wClaim wUnclaim wComplete \
-              wPickedUp wWillNot wIgnored wAssignedToStaff wNoAreaConfirmed wCreateEvent wSecondEvent \
-              wSetPhase wSetDates wOpenByDate wClosedByDate wOffSeasonByDate wOffSeasonByHand \
-              wPurgeByHand wReopenedAfterPurge
+spec/check.sh                  # every spec (about 8 minutes, mostly pickups.qnt)
+spec/check.sh signin access    # only those: pickups, access, signin, messaging, legacy
 ```
 
-```bash
-quint typecheck access.qnt
-quint test access_test.qnt --main=access_test
-quint run access.qnt --main=access_small --max-samples=10000 --max-steps=50 \
-  --invariants assignmentsWellFormed oneFoodDrivePerUser platformAdminExists structureConsistent \
-               linkOnlyForLiveDrivers noLinksInOffSeason linksUnique revokedLinkSeesNothing \
-               confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnFoodDrive isolation \
-               readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined \
-               regionCoordConfined refusedChangesNothing platformAdminNeverForbidden \
-               otherFoodDrivesOnlyForbidden revokedLinkRefused onlyInvitedSignIn \
-               onlyPlatformAdminsCreateFoodDrives \
-  --witnesses wCreateFoodDrive wAssign wUnassign wSetStaffActive wCreateRegion wDeleteRegion wCreateArea \
-              wDeleteArea wMoveArea wAddDriver wUseAgain wDeleteDriver wReplaceLink \
-              wSendConfirmations wResendConfirmation wViewArea wViewStats wUseCallCentre \
-              wStartEvent wEnterOffSeason wOffSeasonByDate wDriverConfirms wOpenLink wSignIn \
-              wAreaCoordAddsDriver wAreaCoordDeletesDriver wAreaCoordViewsStats \
-              wRegionCoordAssigns wRegionCoordViewsStats wFoodDriveAdminActs wViewerViewsAreaStats \
-              wStaffUsesCallCentre wCoordinatorCarriedOver wOffSeasonRevokes wRevokedLink \
-              wForbidden wNotFound wLastPlatformAdmin wLastFoodDriveAdmin wRegionHasAreas \
-              wInOffSeason wNotTakingPart wOtherFoodDrive wLinkInvalid wNotInvited \
-              wEventAlreadyStarted wNoEventRunning wForbiddenOtherFoodDrive wForbiddenNoRole wRevokedLinkRefused wRepeat
-```
+For each spec it runs `quint typecheck`, the scenario tests and a random simulation with
+every invariant and witness. It fails on a violation or on a witness never observed. CI
+runs it on every pull request (the "Specs" job). The invariant and witness lists live only
+in `check.sh`: add each new one there.
 
-```bash
-quint typecheck signin.qnt
-quint test signin_test.qnt --main=signin_test
-quint run signin.qnt --main=signin_small --max-samples=10000 --max-steps=40 \
-  --invariants oneWaitingCodePerEmail triesBounded codesLimited messagesExpireWithCode \
-               sameAnswerForEveryone codesOnlyToInvited codeSignInSound \
-               sessionsOnlyForProvenInvited sessionUseSound signedOutStaysOut \
-               wrongTryCounted sessionRenewed \
-  --witnesses wCodeSent wUninvitedAsks wTooManyRequests wCancelsOldCode wCodeSignIn wWrongCode \
-              wCodeDies wOldCodeRefused wExpiredCodeRefused wCodeNotInvited wProviderSignIn \
-              wEmailNotVerified wProviderNotInvited wUseSession wSessionIdledOut wSignOut \
-              wSignedOutRefused
-```
-
-```bash
-quint typecheck messaging.qnt
-quint test messaging_test.qnt --main=messaging_test
-quint run messaging.qnt --main=messaging_small --max-samples=10000 --max-steps=40 \
-  --invariants noDuplicateWithoutCause noLateSends sentWasDelivered noEarlyGiveUp \
-               oneHolderPerLease attemptsBounded \
-  --witnesses wRequest wSent wRetried wFailedPermanent wFailedOutOfAttempts wExpired \
-              wCrashBeforeSend wCrashAfterSend wLeaseExpired wRecordLostLease wDuplicate
-```
-
-Expected: tests pass, no invariant violation, every witness observed in > 0 traces.
+Expected: tests pass, no invariant violation, every witness observed in > 0 traces (the script checks all three).
 Last run of `pickups.qnt` (2026-12-17, Quint 0.35.0): 40 tests passing; 5000 traces of 40
 steps, no violation (about 6 minutes); lowest witness `wNoAreaConfirmed` at 0.9%.
 

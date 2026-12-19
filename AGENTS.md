@@ -71,12 +71,17 @@ Drivers' per-area pickup lists are **not** routes.
    broken code. Never weaken a test or invariant to make a check pass.
 2. **Record decisions.** Every real choice gets a short record in `docs/decisions/NNNN-*.md`
    (context, decision, consequences). Don't rewrite accepted records; supersede them.
-3. **Small, reviewable changes.** One concern per commit or PR. Commit only when Dustin asks.
+3. **Small, reviewable changes.** One concern per commit or PR. When to commit: item 4.
 4. **Pull requests (from sign-in on, agreed 2026-12-18).** Every change reaches `main` through
    a pull request, specs and docs included; nobody pushes to `main` directly (branch
    protection enforces it).
-   - When Dustin asks for a commit, the AI commits on a branch, pushes it and opens a pull
-     request. The AI never merges; Dustin merges, or asks the AI to after his review.
+   - The AI commits on its branch, pushes it and opens (or updates) the pull request
+     without asking, once the checks below pass locally and no question for Dustin is
+     outstanding (agreed 2026-12-19). Otherwise it asks first. The AI never merges; Dustin
+     merges, or asks the AI to after his review.
+   - Before pushing: build and tests pass, and when a spec changed, that spec's full check
+     passes (`spec/check.sh <spec>`), with its results in the description. Code-only
+     changes leave the full spec run to CI.
    - Squash-merge: one pull request, one commit on `main`. Keep pull requests small (split a
      feature such as sign-in into several).
    - The description says, under separate headings, what changed in specs, decisions, and
@@ -87,14 +92,20 @@ Drivers' per-area pickup lists are **not** routes.
    on `main`. Each workstream (one branch, one pull request) gets its own worktree beside
    it, started from the latest `main`:
    `git fetch && git worktree add ../FoodDriveHQ-<branch> -b <branch> origin/main`.
+   Only when Dustin asks to carry on before a pull request merges, the next one starts from
+   that pull request's branch instead, with it as its GitHub base. Once the first merges
+   (squashed), move the second onto `main` with
+   `git rebase --onto origin/main <first-branch>` and force-push the second branch (never
+   `main`); do the same after any change to the first.
    Work, build and test only in that folder. When the pull request is merged (or closed),
    remove it: `git worktree remove ../FoodDriveHQ-<branch>`, `git branch -D <branch>`
    (GitHub deletes the remote branch on merge), then `git pull` in the main folder.
    Uncommitted work blocks `git worktree remove`; ask Dustin rather than forcing it.
 6. **Gates (once code exists):** build with warnings as errors, unit tests, model-based tests
    replaying Quint traces against the real service and Postgres (how: 0013), Playwright
-   acceptance tests, Twilio contract tests, and Quint typecheck, tests and a short
-   simulation of each spec. All must pass before merge.
+   acceptance tests, Twilio contract tests, and Quint typecheck, tests and a
+   simulation of each spec (`spec/check.sh`, CI's "Specs" job). All must pass before merge;
+   branch protection requires "Build and test", "Image" and "Specs".
 7. **Keep `PLAN.md` current.** Update its status, next steps and open questions at the end of
    each working session. Change this file only when a standing instruction changes.
 
@@ -104,20 +115,12 @@ Installed: Quint 0.35.0 (`quint` on PATH via nvm). The `quint-modeling`, `quint-
 `quint-verification` skills are available in Claude Code.
 
 ```bash
-cd spec
-quint typecheck pickups.qnt
-quint test pickups_test.qnt --main=pickups_test
-quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=40 \
-  --invariants validationsHold driverOnlyOnActionablePickups driverMatchesArea awaitingHasNoArea \
-               noLostUpdates createdOnlyWhenAllowed phaseMatchesEvent datesInOrder datesAlwaysWin \
-               endedEventsPurged noPurgeWhileRunning purgedStayFrozen noAreaOnlyConfirmed \
-  --witnesses wCall wText wStaffCreate wStaffCreateUpcoming wSave wDelete wClaim wUnclaim wComplete \
-              wPickedUp wWillNot wIgnored wAssignedToStaff wNoAreaConfirmed wCreateEvent wSecondEvent \
-              wSetPhase wSetDates wOpenByDate wClosedByDate wOffSeasonByDate wOffSeasonByHand \
-              wPurgeByHand wReopenedAfterPurge
+spec/check.sh             # every spec: typecheck, tests, simulation, witnesses
+spec/check.sh pickups     # one spec
 ```
 
-The commands for `access.qnt` are in `spec/README.md`.
+`spec/check.sh` holds every spec's invariant and witness lists; CI runs it on every pull
+request. Details in `spec/README.md`.
 
 Conventions used in these specs:
 - Use `quint run` (random simulation) while modelling. Use `quint verify` only when Dustin asks.
