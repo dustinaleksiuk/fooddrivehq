@@ -127,6 +127,10 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      In review (2026-12-19): `FoodDriveHQ.SignIn`, schema `signin` with `codes`,
      `code_requests` and `sessions`, settings section `SignIn`, migrated at startup;
      `docs/code-layout.md` written (0016 D9).
+     0018 proposed in the same pull request (2026-12-19): migrations move to a `--migrate`
+     deploy step with a migration user and a non-owner app user, before the Access module's
+     first per-food-drive tables (row-level security, 0001). Until then the app migrates at
+     startup.
   3. Code sign-in actions (one file per spec action) plus trace replay with full-state comparison.
   4. Web edge: forms, cookie, "me" page, platform admins from configuration, Mailpit,
      Playwright acceptance test.

@@ -51,7 +51,9 @@ src/FoodDriveHQ.SignIn/
   transaction (0016 D3).
 - Optimistic concurrency uses Postgres's `xmin` (`IsRowVersion()`) on rows that two
   requests may change at once.
-- The app applies each module's migrations at startup, before it serves requests.
+- For now the app applies each module's migrations at startup, before it serves requests.
+  0018 moves them to a `--migrate` deploy step, under their own database user, before the
+  first per-food-drive tables.
 
 ## Migrations
 
