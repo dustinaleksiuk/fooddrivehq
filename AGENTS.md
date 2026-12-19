@@ -120,7 +120,10 @@ Conventions used in these specs:
   shared choices made each step take seconds (the simulator searches a disabled step's
   choices).
 - Mutation check: after a spec passes, break the rule it guards in a few ways and confirm an
-  invariant catches each one. A first-try pass proves little.
+  invariant catches each one. A first-try pass proves little. For `access.qnt` this is
+  scripted: `python3 spec/mutate_access.py` (about 2 minutes). Rerun it after changing
+  `access.qnt`, and add a mutation for each new rule. When reworking another spec, write
+  the same kind of script for it.
 
 ## Legacy app
 
