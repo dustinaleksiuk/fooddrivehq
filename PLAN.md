@@ -97,7 +97,11 @@ read, move them to `PLAN-ARCHIVE.md`.
   History was rewritten to Dustin's GitHub noreply address, which is set in this repo's git
   config. The local backups of the old history were deleted 2026-12-13 (with Dustin's OK),
   so no commit in the repo holds his work email.
-- Tools installed 2026-12-13: .NET SDK 10.0.116 (Ubuntu `dotnet/backports` PPA), Docker 29
+- 2026-12-19: moved to .NET 11 (0019, proposed): SDK 11.0.101, `net11.0`, EF Core 11,
+  runtime image `aspnet:11.0-resolute-chiseled`. Same end of support as .NET 10
+  (2028-11-14); move to .NET 12 LTS after the September 2027 drive.
+- Tools installed 2026-12-13: .NET SDK 10.0.116 (Ubuntu `dotnet/backports` PPA; SDK 11.0.101
+  added 2026-12-19), Docker 29
   and Compose v2, AWS CLI 2.43 (official installer), Terraform 1.17 (HashiCorp apt repo).
   `sudo` doesn't work through Claude Code's `!` prefix (no terminal for the password), so
   Dustin runs `sudo` commands in his own terminal. `aws sso login` must keep running until
@@ -123,8 +127,8 @@ Now: the first sign-in slice (0017 D11) with trace replay and the drift checks (
 against `signin.qnt`, as a chain of pull requests, one after another (Dustin 2026-12-18):
   1. ~~Harness groundwork: tests get a throwaway Postgres (`--Postgres:Throwaway=true`), the
      pull request template, and `spec/check.sh` run by a "Specs" job in CI.~~ Merged as #4.
-  2. Sign-in module skeleton: project, schema, `DbContext`, first migration; limits as settings.
-     In review (2026-12-19): `FoodDriveHQ.SignIn`, schema `signin` with `codes`,
+  2. ~~Sign-in module skeleton: project, schema, `DbContext`, first migration; limits as settings.~~
+     Merged as #5 (2026-12-19): `FoodDriveHQ.SignIn`, schema `signin` with `codes`,
      `code_requests` and `sessions`, settings section `SignIn`, migrated at startup;
      `docs/code-layout.md` written (0016 D9).
      0018 proposed in the same pull request (2026-12-19); carried out in step 6. Until then
@@ -229,10 +233,6 @@ Mailjet in Parameter Store (from 5).
 - Logging (raised 2026-12-16): where should the app's logs go? Locally Aspire's dashboard
   shows them; on the demo and in production they need a home (container logs, CloudWatch,
   or something else), with cost and donor personal data in mind.
-- .NET 11 (raised 2026-12-16): Dustin would prefer the latest version. Check whether it is
-  released or only in preview, what its support period is (odd releases are STS) compared
-  with the September 2027 drive, and whether Aspire, the chiseled images and our packages
-  support it. Today: .NET SDK 10.0.116, pinned in `global.json`.
 
 ## Small follow-ups
 

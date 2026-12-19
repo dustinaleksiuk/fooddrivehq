@@ -4,7 +4,7 @@
 # so an arm64 build on an amd64 CI runner does not run the .NET SDK under emulation.
 # Works with BuildKit (sets BUILDPLATFORM/TARGETARCH) and with the legacy builder (both empty).
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 WORKDIR /src
 
@@ -34,7 +34,7 @@ RUN ARCH_ARGS=""; \
       --no-restore -c Release -o /app /p:UseAppHost=false
 
 # Chiseled Ubuntu: no shell or package manager, runs as the non-root "app" user by default.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled AS final
 WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_HTTP_PORTS=8080
