@@ -10,7 +10,8 @@
 # pulled or doesn't start, it warns and tests the candidate on a fresh database.
 #
 # Passes when `docker compose up --wait` gets every container healthy, /health answers "Healthy"
-# through Caddy over HTTPS, and the app logged no error. Needs ports 80 and 443 free.
+# through Caddy over HTTPS, and the app logged no error. Caddy is published on a free local
+# port, not 80 and 443, so a runner that already uses those doesn't matter.
 set -euo pipefail
 
 candidate=${1:?usage: smoke-test.sh <candidate-image> [previous-image]}
@@ -25,7 +26,17 @@ POSTGRES_PASSWORD=smoke-$(openssl rand -hex 12)
 SITE_ADDRESS=localhost
 DATA_DIR=$work/data
 EOF
-compose() { docker compose --project-directory "$work" -p fooddrivehq-smoke "$@"; }
+# Publish Caddy's HTTPS on a free port on 127.0.0.1 instead of the deploy file's 80 and 443.
+cat > "$work/smoke.override.yaml" <<'EOF'
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1::443"
+EOF
+compose() {
+  docker compose --project-directory "$work" -p fooddrivehq-smoke \
+    -f "$work/compose.yaml" -f "$work/smoke.override.yaml" "$@"
+}
 
 cleanup() {
   status=$?
@@ -56,7 +67,8 @@ start() {
 check_health() {
   local answer=""
   for _ in $(seq 1 30); do
-    answer=$(curl -sk --max-time 5 https://localhost/health || true)
+    port=$(compose port caddy 443 2>/dev/null | cut -d: -f2 || true)
+    [ -n "$port" ] && answer=$(curl -sk --max-time 5 "https://localhost:$port/health" || true)
     [ "$answer" = "Healthy" ] && { echo "/health through Caddy: Healthy"; return 0; }
     sleep 1
   done
