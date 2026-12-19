@@ -11,6 +11,7 @@ WORKDIR /src
 # Restore first, from the project files only, so the layer is reused until a dependency changes.
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/FoodDriveHQ.ServiceDefaults/FoodDriveHQ.ServiceDefaults.csproj src/FoodDriveHQ.ServiceDefaults/
+COPY src/FoodDriveHQ.SignIn/FoodDriveHQ.SignIn.csproj src/FoodDriveHQ.SignIn/
 COPY src/FoodDriveHQ.Web/FoodDriveHQ.Web.csproj src/FoodDriveHQ.Web/
 RUN ARCH_ARGS=""; \
     case "$TARGETARCH" in \
@@ -22,6 +23,7 @@ RUN ARCH_ARGS=""; \
     dotnet restore src/FoodDriveHQ.Web/FoodDriveHQ.Web.csproj $ARCH_ARGS
 
 COPY src/FoodDriveHQ.ServiceDefaults/ src/FoodDriveHQ.ServiceDefaults/
+COPY src/FoodDriveHQ.SignIn/ src/FoodDriveHQ.SignIn/
 COPY src/FoodDriveHQ.Web/ src/FoodDriveHQ.Web/
 RUN ARCH_ARGS=""; \
     case "$TARGETARCH" in \

@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FoodDriveHQ.ServiceDefaults\FoodDriveHQ.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\FoodDriveHQ.SignIn\FoodDriveHQ.SignIn.csproj" />
   </ItemGroup>
 
 </Project>
