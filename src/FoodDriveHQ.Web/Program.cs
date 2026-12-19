@@ -1,3 +1,6 @@
+using FoodDriveHQ.SignIn;
+using Npgsql;
+
 // Container health check (see HealthProbe): probe the running app and exit, without starting a host.
 if (HealthProbe.IsRequested(args))
 {
@@ -12,7 +15,16 @@ builder.AddServiceDefaults();
 // Connection string: ConnectionStrings:fooddrivehq (Aspire sets it locally; Compose sets it on the server).
 builder.AddNpgsqlDataSource("fooddrivehq");
 
+// One connection per request, shared by every module's DbContext, so a spec step that
+// touches several modules runs in one transaction (0016 D3, D8).
+builder.Services.AddScoped(provider => provider.GetRequiredService<NpgsqlDataSource>().CreateConnection());
+
+builder.Services.AddSignInModule(builder.Configuration);
+
 var app = builder.Build();
+
+// Each module brings its own schema up to date before the app serves requests.
+await app.Services.MigrateSignInDatabaseAsync().ConfigureAwait(false);
 
 app.MapDefaultEndpoints();
 

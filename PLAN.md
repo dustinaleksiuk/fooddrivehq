@@ -4,7 +4,7 @@ Current status, next steps, open questions and backlog. Update it at the end of 
 session. Standing instructions are in `AGENTS.md`. When finished items make this file hard to
 read, move them to `PLAN-ARCHIVE.md`.
 
-## Current status (2026-12-18)
+## Current status (2026-12-19)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
@@ -121,9 +121,12 @@ too; no force-push or deletion; linear history. The repo allows squash-merge onl
 deletes merged branches.
 Now: the first sign-in slice (0017 D11) with trace replay and the drift checks (0013 D1-D4)
 against `signin.qnt`, as a chain of pull requests, one after another (Dustin 2026-12-18):
-  1. Harness groundwork: tests get a throwaway Postgres (`--Postgres:Throwaway=true`), the
-     pull request template, and `spec/check.sh` run by a "Specs" job in CI. In review.
+  1. ~~Harness groundwork: tests get a throwaway Postgres (`--Postgres:Throwaway=true`), the
+     pull request template, and `spec/check.sh` run by a "Specs" job in CI.~~ Merged as #4.
   2. Sign-in module skeleton: project, schema, `DbContext`, first migration; limits as settings.
+     In review (2026-12-19): `FoodDriveHQ.SignIn`, schema `signin` with `codes`,
+     `code_requests` and `sessions`, settings section `SignIn`, migrated at startup;
+     `docs/code-layout.md` written (0016 D9).
   3. Code sign-in actions (one file per spec action) plus trace replay with full-state comparison.
   4. Web edge: forms, cookie, "me" page, platform admins from configuration, Mailpit,
      Playwright acceptance test.

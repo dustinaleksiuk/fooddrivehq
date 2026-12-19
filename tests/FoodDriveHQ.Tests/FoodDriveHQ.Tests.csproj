@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FoodDriveHQ.AppHost\FoodDriveHQ.AppHost.csproj" />
+    <ProjectReference Include="..\..\src\FoodDriveHQ.SignIn\FoodDriveHQ.SignIn.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/FoodDriveHQ.AppHost/FoodDriveHQ.AppHost.csproj" />
     <Project Path="src/FoodDriveHQ.ServiceDefaults/FoodDriveHQ.ServiceDefaults.csproj" />
+    <Project Path="src/FoodDriveHQ.SignIn/FoodDriveHQ.SignIn.csproj" />
     <Project Path="src/FoodDriveHQ.Web/FoodDriveHQ.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">

@@ -48,6 +48,7 @@ and 0016 (code layout and how modules talk) before working. Decisions 0001-0014 
   direct call in the same transaction or by an outbox row, never through an event bus; one
   transaction per spec step; one file per spec action; cross-module joins only on a
   module's published `<module>_read` views; EF Core, one `DbContext` per module.
+  How the code is laid out in practice: `docs/code-layout.md`.
 
 ## Glossary
 
