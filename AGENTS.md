@@ -26,8 +26,8 @@ changes), 0003 (phone line messages by phase), 0004 (phases at the organization 
 0005 (access, drivers, carry-over), 0006 (hosting), 0007 (modular monolith), 0008 (AWS
 account layout), 0009 (keeping the demo's data), 0010 (one area per driver record, links
 end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 0012
-(messages delivered at least once) and 0013 (testing that the code follows the specs) before
-working. In short:
+(messages delivered at least once), 0013 (testing that the code follows the specs) and 0014
+(outcomes of requests in the access spec) before working. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Aspire for
   local development only. Mailjet for email, Twilio for calls and SMS. Canada only.

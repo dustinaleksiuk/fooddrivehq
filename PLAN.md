@@ -4,7 +4,7 @@ Current status, next steps, open questions and backlog. Update it at the end of 
 session. Standing instructions are in `AGENTS.md`. When finished items make this file hard to
 read, move them to `PLAN-ARCHIVE.md`.
 
-## Current status (2026-12-17)
+## Current status (2026-12-18)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
@@ -34,6 +34,12 @@ read, move them to `PLAN-ARCHIVE.md`.
   against the app and Postgres with a full-state comparison after every step; refusal
   outcomes for outside requests; drift fails the build; Stryker.NET weekly; never against
   AWS). Built together with sign-in.
+- 2026-12-18: `spec/access.qnt` reworked so outside requests record an outcome (0013 D5),
+  written up as 0014 (accepted 2026-12-18). Twelve refusal reasons (starting a running event or
+  entering Off-season twice is refused, Dustin 2026-12-18), permission checked first, repeats `Ok`
+  with nothing changed, `signIn` (invite-only) and `openLink` added, confirmation by token
+  only. 61 tests; 10000 traces clean, every witness reached; mutation check in
+  `spec/README.md`.
 - Accepted 2026-12-13: 0006 (hosting in two phases: a stoppable t4g.small EC2 demo at
   `demo.citywidefooddrive.org`, then Lightsail; Terraform with state in S3; Aspire for
   local development only; backups from phase 2).
@@ -89,10 +95,9 @@ treats drivers and links), then the `pickups.qnt` changes, then the delivery-gua
 question and `messaging.qnt` (sign-in's emailed code goes through the outbox), then sign-in
 together with the harness that replays Quint traces against the app and Postgres. The
 pickups port needs only the updated `pickups.qnt`; routes (step 5) block nothing.
-Next session: sign-in (step 4), together with the harness that replays Quint traces against
-the app and Postgres. How the harness works is in 0013 (accepted 2026-12-18). Order:
-change `access.qnt` so outside requests record an outcome (0013 D5) and agree it with
-Dustin, then sign-in with trace replay and the drift checks (0013 D1-D4). Settle with Dustin what sign-in needs from `access.qnt` and `messaging.qnt`.
+Next session: sign-in (step 4) with trace replay and the drift
+checks (0013 D1-D4); how the harness works is in 0013. Settle with Dustin what sign-in
+needs from `access.qnt` and `messaging.qnt`.
 
 1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). ~~The phase model (0004) and the
    `pickups.qnt` changes.~~ Done 2026-12-17 (0011).
@@ -177,6 +182,7 @@ Dustin, then sign-in with trace replay and the drift checks (0013 D1-D4). Settle
 5. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
 
 ## Open questions (ask Dustin; don't decide alone)
+
 
 - Logging (raised 2026-12-16): where should the app's logs go? Locally Aspire's dashboard
   shows them; on the demo and in production they need a home (container logs, CloudWatch,

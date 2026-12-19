@@ -35,19 +35,23 @@ quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=40 \
 ```bash
 quint typecheck access.qnt
 quint test access_test.qnt --main=access_test
-quint run access.qnt --main=access_small --max-samples=5000 --max-steps=50 \
+quint run access.qnt --main=access_small --max-samples=10000 --max-steps=50 \
   --invariants assignmentsWellFormed oneOrgPerUser platformAdminExists structureConsistent \
                linkOnlyForLiveDrivers noLinksInOffSeason linksUnique revokedLinkSeesNothing \
                confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnOrg isolation \
                readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined \
-               regionCoordConfined \
+               regionCoordConfined refusedChangesNothing platformAdminNeverForbidden \
+               otherOrgsOnlyForbidden revokedLinkRefused onlyInvitedSignIn \
   --witnesses wAssign wUnassign wSetStaffActive wCreateRegion wDeleteRegion wCreateArea \
               wDeleteArea wMoveArea wAddDriver wUseAgain wDeleteDriver wReplaceLink \
               wSendConfirmations wResendConfirmation wViewArea wViewStats wUseCallCentre \
-              wStartEvent wEnterOffSeason wOffSeasonByDate wDriverConfirms wAreaCoordAddsDriver \
-              wAreaCoordDeletesDriver wAreaCoordViewsStats wRegionCoordAssigns \
-              wRegionCoordViewsStats wOrgAdminActs wViewerViewsAreaStats wStaffUsesCallCentre \
-              wCoordinatorCarriedOver wOffSeasonRevokes wRevokedLink
+              wStartEvent wEnterOffSeason wOffSeasonByDate wDriverConfirms wOpenLink wSignIn \
+              wAreaCoordAddsDriver wAreaCoordDeletesDriver wAreaCoordViewsStats \
+              wRegionCoordAssigns wRegionCoordViewsStats wOrgAdminActs wViewerViewsAreaStats \
+              wStaffUsesCallCentre wCoordinatorCarriedOver wOffSeasonRevokes wRevokedLink \
+              wForbidden wNotFound wLastPlatformAdmin wLastOrgAdmin wRegionHasAreas \
+              wInOffSeason wNotTakingPart wOtherOrganization wLinkInvalid wNotInvited \
+              wEventAlreadyStarted wNoEventRunning wForbiddenOtherOrg wForbiddenNoRole wRevokedLinkRefused wRepeat
 ```
 
 ```bash
@@ -97,8 +101,13 @@ state rule (such a date never fires, the same as clearing it); the scenario test
 ## What `access.qnt` covers
 
 - Assignments (user, role, scope) with nested scopes: platform > organization > region >
-  area. One permission rule, `allowed`, guards every operation; state preconditions are in
-  `canRun`.
+  area. One permission rule, `allowed`; `refusal` adds the state rules and decides each
+  request's outcome.
+- Outcomes (0013 D5, 0014): every request from outside (a signed-in user, a driver's link,
+  signing in) happens and records `lastResult = Ok | Refused(reason)`; a refusal changes
+  nothing. Permission is checked first, so outside your reach the answer is always
+  `Forbidden`. Repeats are `Ok` and change nothing. Requests the app can't send (malformed,
+  or creating with an ID in use) are left out. Signing in is invite-only.
 - Invites (a user is their email), regions and areas (create, delete, move), staff active
   flag, viewers, the call centre as one "use" operation, stats at organization, region and
   area level.
@@ -113,7 +122,9 @@ state rule (such a date never fires, the same as clearing it); the scenario test
 
 Invariants split in two kinds. State invariants (one organization per user, structure
 consistency, link rules, no links in Off-season, confirmation only through the current
-link). Cross-checks on the last operation
+link). Outcome checks (a refusal changes nothing, platform admins are never forbidden,
+other organizations only ever see `Forbidden`, a revoked link is refused, only invited
+emails sign in). Cross-checks on the last operation that went ahead
 (`isolation`, `noEscalation`, `noSelfLockout`, `areaCoordConfined`, `regionCoordConfined`,
 `readOnlyRolesStayReadOnly`) are written independently of `allowed`, so a mistake in the
 permission rule shows up as a violation.
@@ -126,8 +137,22 @@ confirming. 17 were caught by an invariant. The one not caught, starting an even
 changes nothing in this model (a new event only sets the phase); a scenario test covers it.
 The 2026-12-13 check of the earlier version caught nine of nine.
 
-Last run (2026-12-17, Quint 0.35.0): 54 tests passing; 5000 traces of 50 steps, no
-violation; lowest witness `wAreaCoordDeletesDriver` at 0.8%.
+Mutation check of the outcome model (2026-12-18, 0014): 13 deliberate mistakes, for example
+state rules checked before permission, a refused request still applied, any issued token
+accepted, the last-admin and one-organization rules dropped, a repeated "use again"
+issuing a new link, the call centre open to anyone, an uninvited email signing in. 12
+were caught (the sign-in one only after `onlyInvitedSignIn` was added). The one not caught,
+ignoring a driver's status when matching a link, changes nothing: a deleted driver never
+has a link.
+
+Last run (2026-12-18, Quint 0.35.0): 61 tests passing; 10000 traces of 50 steps, no
+violation (about a minute); every witness reached, lowest `wNotTakingPart` and
+`wAreaCoordDeletesDriver` at about 0.13%. At 5000 traces these were reached only a few
+times, hence 10000.
+
+Simulation note: requests always happen now, and random ones are mostly refused, so `step`
+draws two thirds of its steps from requests that go ahead and one third from requests of
+any kind (0014 D8).
 
 Simulation note: each branch of `step` draws only the random choices it needs. Shared
 choices across all branches made every step take seconds, because the simulator searches the
@@ -136,7 +161,8 @@ choices of a disabled step.
 ## What `access.qnt` does NOT cover
 
 - How sign-in works (Google, Microsoft, emailed code): a user is assumed to be a verified
-  email. Invite expiry: there is none (0005 D5).
+  email, and `signIn` only checks the invite. Sessions aren't modelled: every request is
+  checked against the current assignments (0014 D7). Invite expiry: there is none (0005 D5).
 - Phases (0004): reduced to in an event and Off-season, entered by hand or when the
   optional date arrives (dates themselves aren't modelled). Pickups, and what an area's page shows beyond
   "can see it". Postgres row-level security (the spec states the rule it must enforce).

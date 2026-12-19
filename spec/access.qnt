@@ -16,6 +16,10 @@
  *   - the last platform admin can't be removed (nobody could fix that) (2026-12-13)
  * Not modelled: how sign-in works (Google, Microsoft, emailed code). A user IS their
  * verified email, so signing in grants exactly that email's assignments.
+ *
+ * Requests from outside (signed-in users, drivers on their links, signing in) always happen
+ * and record an outcome, Ok or Refused(reason); a refused request changes nothing
+ * (0013 D5, 0014). Steps the system triggers itself (Off-season by date) stay guarded.
  */
 module access {
   type Option[a] = Some(a) | None
@@ -75,7 +79,8 @@ module access {
   // ------------------------------------------------------------------ operations
 
   // Everything a signed-in user can attempt. The permission rule is one pure function,
-  // allowed(state, user, op), used as the guard of every action.
+  // allowed(state, user, op); refusal(state, user, op) adds the state rules and decides
+  // the outcome of every request.
   type Op =
     // people
     | Assign(Assignment)                 // also how invites happen
@@ -102,6 +107,27 @@ module access {
     | StartEvent(OrgId)                  // Off-season -> Upcoming
     | EnterOffSeason(OrgId)              // by hand; ends the event, driver links end (0010 D4)
 
+  // ------------------------------------------------------------------ outcomes (0013 D5, 0014)
+
+  // Why a request was refused. Checked in this order: Forbidden, LastOrgAdmin, NotFound,
+  // then the rest, so someone outside their reach never learns whether a thing exists.
+  type Reason =
+    | Forbidden           // outside the actor's reach, or the actor holds no fitting role
+    | NotFound            // the region, area, driver or staff role doesn't exist (any more)
+    | LastPlatformAdmin   // removing the last platform admin
+    | LastOrgAdmin        // the last organization admin removing their own role (0010 D8)
+    | RegionHasAreas      // deleting a region that still has live areas
+    | InOffSeason         // drivers can't take part in Off-season (0010 D4)
+    | NotTakingPart       // the driver has no link this event
+    | OtherOrganization   // the user is in another organization, or the region is (0001)
+    | LinkInvalid         // the token is nobody's current link (never issued, replaced, ended)
+    | NotInvited          // signing in with an email that holds no assignment
+    | EventAlreadyStarted // starting an event while one is running (Dustin, 2026-12-18)
+    | NoEventRunning      // entering Off-season when already in it (Dustin, 2026-12-18)
+
+  // Asking for what is already true (a repeat, a double-click) is Ok and changes nothing.
+  type Result = Ok | Refused(Reason)
+
 
   // ------------------------------------------------------------------ state
 
@@ -124,8 +150,12 @@ module access {
 
   var s: State
 
+  // The outcome of the last request (Ok for steps the system triggers).
+  var lastResult: Result
+
   // Ghost variables: observation only, they do not influence behaviour.
-  // What the last successful operation was, and facts about its actor BEFORE it ran.
+  // The last signed-in user's request (its outcome is lastResult), and facts about its
+  // actor BEFORE it ran. None after any other step.
   type OpRecord = {
     actor: UserId,
     op: Op,
@@ -143,6 +173,9 @@ module access {
   var revokedTokens: Set[Token]   // every link that was ever revoked or replaced
   var confirmedVia: Set[(DriverId, Token)]  // each confirmation, with the link it came through
   var lastAction: str
+  // Who made the last request without being signed in: a secret link, or an email signing in.
+  type Caller = Link(Token) | Email(UserId) | NoCaller
+  var lastCaller: Caller
 
   // ------------------------------------------------------------------ functional layer
 
@@ -284,64 +317,85 @@ module access {
       if (d.link == Some(t)) acc.union(Set(d.area)) else acc
     })
 
-  // --- operations: state preconditions (who is asking does not matter here). The name
-  // `enabled` is a Quint built-in.
+  // --- operations: requests the app cannot express. The app generates IDs (0013 D4), so
+  // "create with an ID in use" can't be sent; its command types fit each role to its kind
+  // of scope, and stats exist only per organization, region or area. These are left out of
+  // the spec (decision 0014), not refused.
 
-  pure def canRun(st: State, op: Op): bool = match op {
-    | Assign(x) => and {
-        wellFormed(x),
-        scopeLive(st, x.scope),
-        not(st.assignments.contains(x)),
-        // a user works within one organization (0001)
-        x.role == PlatformAdmin or userOrgs(st, x.user).forall(o => o == scopeOrg(st, x.scope)),
-      }
-    | Unassign(x) => and {
-        st.assignments.contains(x),
-        x.role == PlatformAdmin implies platformAdmins(st).size() > 1,
-      }
-    | SetStaffActive(x) =>
-        hasRoleOn(st, x._1, Staff, OrgScope(x._2)) and staffActive(st, x._1, x._2) != x._3
+  pure def expressible(st: State, op: Op): bool = match op {
+    | Assign(x) => wellFormed(x)
+    | Unassign(x) => wellFormed(x)
     | CreateRegion(x) => st.regions.get(x._1).status == NotCreated
+    | CreateArea(x) => st.areas.get(x._1).status == NotCreated
+    | AddDriver(x) => st.drivers.get(x._1).status == NotCreated
+    | ViewStats(sc) => sc != Platform
+    | _ => true
+  }
+
+  // --- operations: the state rules (who is asking does not matter here). None means the
+  // request goes ahead; for a repeat that changes nothing.
+
+  pure def liveDriver(st: State, id: DriverId): Option[Reason] =
+    if (st.drivers.get(id).status == Live) None else Some(NotFound)
+
+  pure def driverWithLink(st: State, id: DriverId): Option[Reason] =
+    if (st.drivers.get(id).status != Live) Some(NotFound)
+    else if (not(isSome(st.drivers.get(id).link))) Some(NotTakingPart)
+    else None
+
+  pure def liveArea(st: State, a: AreaId): Option[Reason] =
+    if (areaLive(st, a)) None else Some(NotFound)
+
+  pure def stateRefusal(st: State, op: Op): Option[Reason] = match op {
+    | Assign(x) =>
+        if (not(scopeLive(st, x.scope))) Some(NotFound)
+        // a user works within one organization (0001)
+        else if (x.role != PlatformAdmin and
+                 userOrgs(st, x.user).exists(o => o != scopeOrg(st, x.scope))) Some(OtherOrganization)
+        else None
+    | Unassign(x) =>
+        if (x.role == PlatformAdmin and st.assignments.contains(x) and platformAdmins(st).size() == 1)
+          Some(LastPlatformAdmin)
+        else None
+    | SetStaffActive(x) => if (hasRoleOn(st, x._1, Staff, OrgScope(x._2))) None else Some(NotFound)
+    | CreateRegion(_) => None
     | DeleteRegion(r) =>
-        regionLive(st, r) and AREAS.forall(a => not(areaLive(st, a) and areaRegion(st, a) == r))
-    | CreateArea(x) => st.areas.get(x._1).status == NotCreated and regionLive(st, x._2)
-    | DeleteArea(a) => areaLive(st, a)
-    | MoveArea(x) => and {
-        areaLive(st, x._1),
-        regionLive(st, x._2),
-        areaRegion(st, x._1) != x._2,
-        regionOrg(st, x._2) == areaOrg(st, x._1),
-      }
+        if (not(regionLive(st, r))) Some(NotFound)
+        else if (AREAS.exists(a => areaLive(st, a) and areaRegion(st, a) == r)) Some(RegionHasAreas)
+        else None
+    | CreateArea(x) => if (regionLive(st, x._2)) None else Some(NotFound)
+    | DeleteArea(a) => liveArea(st, a)
+    | MoveArea(x) =>
+        if (not(areaLive(st, x._1) and regionLive(st, x._2))) Some(NotFound)
+        else if (regionOrg(st, x._2) != areaOrg(st, x._1)) Some(OtherOrganization)
+        else None
     // No driver takes part in Off-season (0010 D4).
-    | AddDriver(x) => and {
-        st.drivers.get(x._1).status == NotCreated,
-        areaLive(st, x._2),
-        inEvent(st, areaOrg(st, x._2)),
-      }
-    | UseAgain(id) => and {
-        st.drivers.get(id).status == Live,
-        st.drivers.get(id).link == None,
-        inEvent(st, driverOrg(st, id)),
-      }
-    | DeleteDriver(id) => st.drivers.get(id).status == Live
-    | ReplaceLink(id) => isSome(st.drivers.get(id).link)
-    | SendConfirmations(a) => areaLive(st, a) and st.drivers.keys().exists(id => {
-        val d = st.drivers.get(id)
-        d.area == a and isSome(d.link) and not(d.emailSent)
-      })
-    | ResendConfirmation(id) => isSome(st.drivers.get(id).link)
-    | ViewArea(a) => areaLive(st, a)
-    | ViewStats(sc) => sc != Platform and scopeLive(st, sc)
-    | UseCallCentre(_) => true
-    | StartEvent(o) => not(inEvent(st, o))
-    | EnterOffSeason(o) => inEvent(st, o)
+    | AddDriver(x) =>
+        if (not(areaLive(st, x._2))) Some(NotFound)
+        else if (not(inEvent(st, areaOrg(st, x._2)))) Some(InOffSeason)
+        else None
+    | UseAgain(id) =>
+        if (st.drivers.get(id).status != Live) Some(NotFound)
+        else if (isSome(st.drivers.get(id).link)) None    // already taking part: a repeat
+        else if (not(inEvent(st, driverOrg(st, id)))) Some(InOffSeason)
+        else None
+    | DeleteDriver(id) => liveDriver(st, id)
+    | ReplaceLink(id) => driverWithLink(st, id)
+    | SendConfirmations(a) => liveArea(st, a)          // nobody left to send to: a repeat
+    | ResendConfirmation(id) => driverWithLink(st, id)
+    | ViewArea(a) => liveArea(st, a)
+    | ViewStats(sc) => if (scopeLive(st, sc)) None else Some(NotFound)
+    | UseCallCentre(_) => None
+    // An event starts once, from Off-season (Off-season -> Upcoming); not a repeat.
+    | StartEvent(o) => if (inEvent(st, o)) Some(EventAlreadyStarted) else None
+    | EnterOffSeason(o) => if (inEvent(st, o)) None else Some(NoEventRunning)
   }
 
   // --- operations: the permission rule (0005 D1-D4, 0010)
 
   pure def allowed(st: State, u: UserId, op: Op): bool = match op {
     | Assign(x) => governs(st, u, requiredScope(st, x))
-    | Unassign(x) => governs(st, u, requiredScope(st, x)) and not(selfLockout(st, u, x))
+    | Unassign(x) => governs(st, u, requiredScope(st, x))
     | SetStaffActive(x) => governs(st, u, OrgScope(x._2))
     | CreateRegion(x) => governs(st, u, OrgScope(x._2))
     | DeleteRegion(r) => governs(st, u, OrgScope(regionOrg(st, r)))
@@ -365,7 +419,18 @@ module access {
     | EnterOffSeason(o) => governs(st, u, OrgScope(o))
   }
 
-  // --- operations: effects
+  // The outcome of a signed-in user's request: permission first, then the last-admin
+  // rule, then the state rules.
+  pure def refusal(st: State, u: UserId, op: Op): Option[Reason] =
+    if (not(allowed(st, u, op))) Some(Forbidden)
+    else match op {
+      | Unassign(x) => if (selfLockout(st, u, x)) Some(LastOrgAdmin) else stateRefusal(st, op)
+      | _ => stateRefusal(st, op)
+    }
+
+  pure def outcome(r: Option[Reason]): Result = match r { | Some(x) => Refused(x) | None => Ok }
+
+  // --- operations: effects (only for requests that go ahead; repeats change nothing)
 
   pure def deleteArea(st: State, a: AreaId): State = { ...st,
     areas: st.areas.set(a, { ...st.areas.get(a), status: Deleted }),
@@ -407,7 +472,7 @@ module access {
     | AddDriver(x) =>
         issueLink({ ...st, drivers: st.drivers.set(x._1, { ...EMPTY_DRIVER, status: Live, area: x._2 }) },
                   x._1)
-    | UseAgain(id) => issueLink(st, id)
+    | UseAgain(id) => if (isSome(st.drivers.get(id).link)) st else issueLink(st, id)
     | DeleteDriver(id) => { ...st, drivers: st.drivers.set(id,
         { ...endParticipation(st.drivers.get(id)), status: Deleted }) }
     // 0010 D10: whoever had the old link may have confirmed, so the driver confirms again
@@ -506,19 +571,22 @@ module access {
       drivers: DRIVERS.mapBy(_ => EMPTY_DRIVER),
       nextToken: 0,
     },
+    lastResult' = Ok,
     lastOp' = None,
     revokedTokens' = Set(),
     confirmedVia' = Set(),
     lastAction' = "init",
+    lastCaller' = NoCaller,
   }
 
-  // A signed-in user attempts an operation.
+  // A signed-in user asks for an operation. It always happens; a refusal changes nothing.
   action act(u: UserId, op: Op): bool = {
-    val after = apply(s, op)
+    val result = outcome(refusal(s, u, op))
+    val after = if (result == Ok) apply(s, op) else s
     all {
-      canRun(s, op),
-      allowed(s, u, op),
+      expressible(s, op),
       s' = after,
+      lastResult' = result,
       lastOp' = Some({
         actor: u, op: op,
         actorRoles: rolesOf(s, u), actorOrgs: userOrgs(s, u),
@@ -530,37 +598,68 @@ module access {
       revokedTokens' = revokedTokens.union(liveLinks(s).exclude(liveLinks(after))),
       confirmedVia' = confirmedVia,
       lastAction' = opName(op),
+      lastCaller' = NoCaller,
     }
   }
 
-  // A driver confirms for this event through their secret link (no sign-in). Any token can
-  // be tried, including old ones; only the driver's current link works. Confirming again
-  // changes nothing (0010 D9), so it is not a step.
-  action driverConfirms(id: DriverId, t: Token): bool = {
-    val d = s.drivers.get(id)
-    all {
-      d.status == Live,
-      d.link == Some(t),
-      not(d.confirmed),
-      s' = { ...s, drivers: s.drivers.set(id, { ...d, confirmed: true }) },
-      lastOp' = None,
-      revokedTokens' = revokedTokens,
-      confirmedVia' = confirmedVia.union(Set((id, t))),
-      lastAction' = "driverConfirms",
-    }
+  // The live driver whose current link is t (at most one, by linksUnique).
+  pure def linkHolders(st: State, t: Token): Set[DriverId] =
+    st.drivers.keys().filter(id => st.drivers.get(id).status == Live and st.drivers.get(id).link == Some(t))
+
+  pure def linkResult(st: State, t: Token): Result =
+    if (linkHolders(st, t) == Set()) Refused(LinkInvalid) else Ok
+
+  // A request on a secret link, which changes nothing but the outcome. No sign-in.
+  action linkRequest(t: Token, st2: State, name: str): bool = all {
+    s' = st2,
+    lastResult' = linkResult(s, t),
+    lastOp' = None,
+    revokedTokens' = revokedTokens,
+    confirmedVia' = confirmedVia.union(
+      if (st2 != s) linkHolders(s, t).map(id => (id, t)) else Set()),
+    lastAction' = name,
+    lastCaller' = Link(t),
+  }
+
+  // A driver confirms for this event through their secret link. The request carries only
+  // the token; any token can be tried, including old ones. Confirming again is Ok and
+  // changes nothing (0010 D9).
+  action driverConfirms(t: Token): bool = {
+    val holders = linkHolders(s, t)
+    linkRequest(t, { ...s, drivers: s.drivers.keys().mapBy(id =>
+      if (holders.contains(id)) { ...s.drivers.get(id), confirmed: true } else s.drivers.get(id)) },
+      "driverConfirms")
+  }
+
+  // A driver opens their secret link: Ok shows their area's page; anything else is refused.
+  action openLink(t: Token): bool = linkRequest(t, s, "openLink")
+
+  // Someone signs in with a verified email. Invite-only: the email must hold an assignment.
+  // Signing in changes no state: every request is checked against the assignments as they
+  // are at that moment, so a removed role stops working at once.
+  action signIn(u: UserId): bool = all {
+    s' = s,
+    lastResult' = if (s.assignments.exists(x => x.user == u)) Ok else Refused(NotInvited),
+    lastOp' = None,
+    revokedTokens' = revokedTokens,
+    confirmedVia' = confirmedVia,
+    lastAction' = "signIn",
+    lastCaller' = Email(u),
   }
 
   // The organization's optional "Off-season at" date arrives (0004): the same effect as an
-  // admin entering Off-season by hand, with nobody signed in.
+  // admin entering Off-season by hand, with nobody signed in. A system step: still guarded.
   action offSeasonByDate(o: OrgId): bool = {
     val after = enterOffSeason(s, o)
     all {
       inEvent(s, o),
       s' = after,
+      lastResult' = Ok,
       lastOp' = None,
       revokedTokens' = revokedTokens.union(liveLinks(s).exclude(liveLinks(after))),
       confirmedVia' = confirmedVia,
       lastAction' = "offSeasonByDate",
+      lastCaller' = NoCaller,
     }
   }
 
@@ -576,37 +675,60 @@ module access {
 
   // Each branch draws only the choices it needs: the simulator searches the choices of a
   // disabled step, so shared choices across all branches make every step very slow.
-  // The actor is drawn from users who hold some assignment.
-  def actors: Set[UserId] = s.assignments.map(x => x.user)
+  // The actor is any user, including one who holds no assignment (never invited, or their
+  // roles were removed while signed in).
+  def actors: Set[UserId] = USERS
 
-  action step = any {
-    { nondet u = actors.oneOf()  nondet x = ALL_ASSIGNMENTS.oneOf()  act(u, Assign(x)) },
-    { nondet u = actors.oneOf()  nondet x = s.assignments.oneOf()  act(u, Unassign(x)) },
+  // Simulation only (decision 0014). Random requests are mostly refused, so on their own
+  // they rarely build up the state that deeper successes need. With ahead = true a branch
+  // only takes choices whose request goes ahead (the simulator searches for them).
+  action request(u: UserId, op: Op, ahead: bool): bool = all {
+    ahead implies refusal(s, u, op) == None,
+    act(u, op),
+  }
+
+  action requests(ahead: bool): bool = any {
+    { nondet u = actors.oneOf()  nondet x = ALL_ASSIGNMENTS.oneOf()  request(u, Assign(x), ahead) },
+    { nondet u = actors.oneOf()  nondet x = s.assignments.oneOf()  request(u, Unassign(x), ahead) },
     { nondet u = actors.oneOf()  nondet u2 = USERS.oneOf()  nondet o = ORGS.oneOf()
       nondet b = Set(true, false).oneOf()
-      act(u, SetStaffActive((u2, o, b))) },
+      request(u, SetStaffActive((u2, o, b)), ahead) },
     { nondet u = actors.oneOf()  nondet r = REGIONS.oneOf()  nondet o = ORGS.oneOf()
-      act(u, CreateRegion((r, o))) },
-    { nondet u = actors.oneOf()  nondet r = REGIONS.oneOf()  act(u, DeleteRegion(r)) },
+      request(u, CreateRegion((r, o)), ahead) },
+    { nondet u = actors.oneOf()  nondet r = REGIONS.oneOf()  request(u, DeleteRegion(r), ahead) },
     { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  nondet r = REGIONS.oneOf()
-      act(u, CreateArea((a, r))) },
-    { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  act(u, DeleteArea(a)) },
+      request(u, CreateArea((a, r)), ahead) },
+    { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  request(u, DeleteArea(a), ahead) },
     { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  nondet r = REGIONS.oneOf()
-      act(u, MoveArea((a, r))) },
+      request(u, MoveArea((a, r)), ahead) },
     { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  nondet a = AREAS.oneOf()
-      act(u, AddDriver((d, a))) },
-    { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  act(u, UseAgain(d)) },
-    { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  act(u, DeleteDriver(d)) },
-    { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  act(u, ReplaceLink(d)) },
-    { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  act(u, SendConfirmations(a)) },
-    { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  act(u, ResendConfirmation(d)) },
-    { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  act(u, ViewArea(a)) },
-    { nondet u = actors.oneOf()  nondet sc = STATS_SCOPES.oneOf()  act(u, ViewStats(sc)) },
-    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  act(u, UseCallCentre(o)) },
-    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  act(u, StartEvent(o)) },
-    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  act(u, EnterOffSeason(o)) },
-    { nondet d = DRIVERS.oneOf()  nondet t = 0.to(s.nextToken).oneOf()  driverConfirms(d, t) },
+      request(u, AddDriver((d, a)), ahead) },
+    { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  request(u, UseAgain(d), ahead) },
+    { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  request(u, DeleteDriver(d), ahead) },
+    { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  request(u, ReplaceLink(d), ahead) },
+    { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  request(u, SendConfirmations(a), ahead) },
+    { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  request(u, ResendConfirmation(d), ahead) },
+    { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  request(u, ViewArea(a), ahead) },
+    { nondet u = actors.oneOf()  nondet sc = STATS_SCOPES.oneOf()  request(u, ViewStats(sc), ahead) },
+    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  request(u, UseCallCentre(o), ahead) },
+    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  request(u, StartEvent(o), ahead) },
+    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  request(u, EnterOffSeason(o), ahead) },
+    // links and sign-in: when going ahead, only current links and invited users
+    { nondet t = (if (ahead) liveLinks(s) else 0.to(s.nextToken)).oneOf()  driverConfirms(t) },
+    { nondet t = (if (ahead) liveLinks(s) else 0.to(s.nextToken)).oneOf()  openLink(t) },
+    { nondet u = (if (ahead) actorsWithRoles else USERS).oneOf()  signIn(u) },
+    // the system's own step, here so that it is as rare as any one request
     { nondet o = ORGS.oneOf()  offSeasonByDate(o) },
+  }
+
+  def actorsWithRoles: Set[UserId] = s.assignments.map(x => x.user)
+
+  // Two to one in favour of requests that go ahead, so deeper states (drivers in areas
+  // with coordinators) are reached often enough.
+  action step = any {
+    requests(true),
+    requests(true),
+    requests(false),
   }
 
   // ------------------------------------------------------------------ properties
@@ -667,9 +789,14 @@ module access {
     x.role != PlatformAdmin implies userOrgs(s, x.user) == Set(scopeOrg(s, x.scope)))
 
   // --- Cross-checks on the last operation. Written independently of `allowed`, so a mistake
-  // in the permission rule shows up as a violation here.
+  // in the permission rule shows up as a violation here. They apply to requests that went
+  // ahead (Ok); the outcome checks below cover refusals.
 
   def lastOpOk(pred: OpRecord => bool): bool =
+    match lastOp { | Some(rec) => lastResult == Ok implies pred(rec) | None => true }
+
+  // Any request by a signed-in user, whatever its outcome.
+  def lastRequest(pred: OpRecord => bool): bool =
     match lastOp { | Some(rec) => pred(rec) | None => true }
 
   pure val READ_ONLY_ROLES = Set(OrgViewer, Staff)
@@ -739,7 +866,9 @@ module access {
       | DeleteRegion(_) => false
       | CreateArea(_) => inOwnRegions
       | DeleteArea(_) => inOwnRegions
-      | MoveArea(_) => inOwnRegions and rec.opRegions.size() == 2
+      // opRegions holds the region it leaves and the one it joins: both must be theirs.
+      // (Both are the same region for a repeat, which changes nothing.)
+      | MoveArea(_) => inOwnRegions
       | AddDriver(_) => inReach
       | UseAgain(_) => inReach
       | DeleteDriver(_) => inReach
@@ -755,39 +884,95 @@ module access {
     }
   })
 
+  // --- Outcomes (0013 D5)
+
+  // A refused request changes nothing.
+  val refusedChangesNothing = lastRequest(rec => lastResult != Ok implies not(rec.changed))
+
+  // A platform admin is never forbidden anything.
+  val platformAdminNeverForbidden = lastRequest(rec =>
+    rec.actorRoles.contains(PlatformAdmin) implies lastResult != Refused(Forbidden))
+
+  // Outside your own organization the answer is always Forbidden, never a reason that would
+  // say whether the thing exists or what state it is in. Stronger than `isolation`.
+  val otherOrgsOnlyForbidden = lastRequest(rec =>
+    (not(rec.actorRoles.contains(PlatformAdmin)) and not(rec.targetOrgs.subseteq(rec.actorOrgs)))
+      implies lastResult == Refused(Forbidden))
+
+  // A revoked or replaced link is refused, whatever is asked of it.
+  val revokedLinkRefused = match lastCaller {
+    | Link(t) => revokedTokens.contains(t) implies lastResult == Refused(LinkInvalid)
+    | _ => true
+  }
+
+  // Invite-only: only an email that holds an assignment signs in (signing in changes no state).
+  val onlyInvitedSignIn = match lastCaller {
+    | Email(u) => lastResult == Ok implies s.assignments.exists(x => x.user == u)
+    | _ => true
+  }
+
   // --- Witnesses (each should be reached in > 0 traces)
 
-  val wAssign = lastAction == "Assign"
-  val wUnassign = lastAction == "Unassign"
-  val wSetStaffActive = lastAction == "SetStaffActive"
-  val wCreateRegion = lastAction == "CreateRegion"
-  val wDeleteRegion = lastAction == "DeleteRegion"
-  val wCreateArea = lastAction == "CreateArea"
-  val wDeleteArea = lastAction == "DeleteArea"
-  val wMoveArea = lastAction == "MoveArea"
-  val wAddDriver = lastAction == "AddDriver"
-  val wUseAgain = lastAction == "UseAgain"
-  val wDeleteDriver = lastAction == "DeleteDriver"
-  val wReplaceLink = lastAction == "ReplaceLink"
-  val wSendConfirmations = lastAction == "SendConfirmations"
-  val wResendConfirmation = lastAction == "ResendConfirmation"
-  val wViewArea = lastAction == "ViewArea"
-  val wViewStats = lastAction == "ViewStats"
-  val wUseCallCentre = lastAction == "UseCallCentre"
-  val wStartEvent = lastAction == "StartEvent"
-  val wEnterOffSeason = lastAction == "EnterOffSeason"
-  val wDriverConfirms = lastAction == "driverConfirms"
-  val wOffSeasonByDate = lastAction == "offSeasonByDate"
+  def done(name: str): bool = lastAction == name and lastResult == Ok
+  val wAssign = done("Assign")
+  val wUnassign = done("Unassign")
+  val wSetStaffActive = done("SetStaffActive")
+  val wCreateRegion = done("CreateRegion")
+  val wDeleteRegion = done("DeleteRegion")
+  val wCreateArea = done("CreateArea")
+  val wDeleteArea = done("DeleteArea")
+  val wMoveArea = done("MoveArea")
+  val wAddDriver = done("AddDriver")
+  val wUseAgain = done("UseAgain")
+  val wDeleteDriver = done("DeleteDriver")
+  val wReplaceLink = done("ReplaceLink")
+  val wSendConfirmations = done("SendConfirmations")
+  val wResendConfirmation = done("ResendConfirmation")
+  val wViewArea = done("ViewArea")
+  val wViewStats = done("ViewStats")
+  val wUseCallCentre = done("UseCallCentre")
+  val wStartEvent = done("StartEvent")
+  val wEnterOffSeason = done("EnterOffSeason")
+  val wDriverConfirms = done("driverConfirms")
+  val wOpenLink = done("openLink")
+  val wSignIn = done("signIn")
+  val wOffSeasonByDate = done("offSeasonByDate")
+
+  // Each refusal reason
+  val wForbidden = lastResult == Refused(Forbidden)
+  val wNotFound = lastResult == Refused(NotFound)
+  val wLastPlatformAdmin = lastResult == Refused(LastPlatformAdmin)
+  val wLastOrgAdmin = lastResult == Refused(LastOrgAdmin)
+  val wRegionHasAreas = lastResult == Refused(RegionHasAreas)
+  val wInOffSeason = lastResult == Refused(InOffSeason)
+  val wNotTakingPart = lastResult == Refused(NotTakingPart)
+  val wOtherOrganization = lastResult == Refused(OtherOrganization)
+  val wLinkInvalid = lastResult == Refused(LinkInvalid)
+  val wNotInvited = lastResult == Refused(NotInvited)
+  val wEventAlreadyStarted = lastResult == Refused(EventAlreadyStarted)
+  val wNoEventRunning = lastResult == Refused(NoEventRunning)
+  // Forbidden for someone in another organization, and for someone with no role at all
+  val wForbiddenOtherOrg = wForbidden and lastRequest(rec =>
+    rec.actorOrgs != Set() and not(rec.targetOrgs.subseteq(rec.actorOrgs)))
+  val wForbiddenNoRole = wForbidden and lastRequest(rec => rec.actorRoles == Set())
+  // A link that once worked, refused
+  val wRevokedLinkRefused = wLinkInvalid and match lastCaller {
+    | Link(t) => revokedTokens.contains(t) | _ => false
+  }
+  // A repeat: a changing operation that went ahead and changed nothing
+  pure val READ_OPS = Set("ViewArea", "ViewStats", "UseCallCentre")
+  val wRepeat = lastResult == Ok and isSome(lastOp) and lastRequest(rec =>
+    not(rec.changed) and not(READ_OPS.contains(opName(rec.op))))
 
   // Interesting situations
   def lastBy(roles: Set[Role], name: str): bool =
-    lastOpOk(rec => rec.actorRoles == roles) and lastAction == name and isSome(lastOp)
+    lastOpOk(rec => rec.actorRoles == roles) and done(name) and isSome(lastOp)
   val wAreaCoordAddsDriver = lastBy(Set(AreaCoordinator), "AddDriver")
   val wAreaCoordDeletesDriver = lastBy(Set(AreaCoordinator), "DeleteDriver")
   val wAreaCoordViewsStats = lastBy(Set(AreaCoordinator), "ViewStats")
   val wRegionCoordAssigns = lastBy(Set(RegionCoordinator), "Assign")
   val wRegionCoordViewsStats = lastBy(Set(RegionCoordinator), "ViewStats")
-  val wOrgAdminActs = lastOpOk(rec => rec.actorRoles == Set(OrgAdmin)) and isSome(lastOp)
+  val wOrgAdminActs = lastOpOk(rec => rec.actorRoles == Set(OrgAdmin)) and isSome(lastOp) and lastResult == Ok
   val wViewerViewsAreaStats = lastBy(Set(OrgViewer), "ViewStats") and
     lastOpOk(rec => rec.opAreas != Set())
   val wStaffUsesCallCentre = lastBy(Set(Staff), "UseCallCentre")
@@ -795,10 +980,10 @@ module access {
   val wCoordinatorCarriedOver = lastOpOk(rec => match rec.op {
     | StartEvent(o) => s.assignments.exists(x => x.role == AreaCoordinator and scopeOrg(s, x.scope) == o)
     | _ => false
-  }) and isSome(lastOp)
+  }) and isSome(lastOp) and lastResult == Ok and lastOpOk(rec => rec.changed)
   // Off-season ended a driver's link.
   val wOffSeasonRevokes =
-    lastAction == "EnterOffSeason" and isSome(lastOp) and lastOpOk(rec => rec.linksEnded)
+    done("EnterOffSeason") and isSome(lastOp) and lastOpOk(rec => rec.linksEnded)
   val wRevokedLink = revokedTokens.size() > 0
 }
 
