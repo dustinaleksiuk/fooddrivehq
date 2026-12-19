@@ -82,11 +82,20 @@ Drivers' per-area pickup lists are **not** routes.
    - The description says, under separate headings, what changed in specs, decisions, and
      the mapping from spec actions to code and the abstraction function (Dustin reviews
      these closely, 0013 D9), and what else changed (he skims it).
-5. **Gates (once code exists):** build with warnings as errors, unit tests, model-based tests
+5. **One worktree per workstream (agreed 2026-12-18).** Several sessions may work at once, so
+   a session never switches branches in the main folder (`~/dev/FoodDriveHQ`), which stays
+   on `main`. Each workstream (one branch, one pull request) gets its own worktree beside
+   it, started from the latest `main`:
+   `git fetch && git worktree add ../FoodDriveHQ-<branch> -b <branch> origin/main`.
+   Work, build and test only in that folder. When the pull request is merged (or closed),
+   remove it: `git worktree remove ../FoodDriveHQ-<branch>`, `git branch -D <branch>`
+   (GitHub deletes the remote branch on merge), then `git pull` in the main folder.
+   Uncommitted work blocks `git worktree remove`; ask Dustin rather than forcing it.
+6. **Gates (once code exists):** build with warnings as errors, unit tests, model-based tests
    replaying Quint traces against the real service and Postgres (how: 0013), Playwright
    acceptance tests, Twilio contract tests, and Quint typecheck, tests and a short
    simulation of each spec. All must pass before merge.
-6. **Keep `PLAN.md` current.** Update its status, next steps and open questions at the end of
+7. **Keep `PLAN.md` current.** Update its status, next steps and open questions at the end of
    each working session. Change this file only when a standing instruction changes.
 
 ## Quint

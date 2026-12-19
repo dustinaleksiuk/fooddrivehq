@@ -51,6 +51,14 @@ read, move them to `PLAN-ARCHIVE.md`.
   EF Core with one `DbContext` per module, migration SQL shown in each pull request.
   Dustin's goal (2026-12-18): review specs, decisions, the harness mapping and migration
   SQL, and stop reading code once the gates prove themselves on sign-in.
+- 2026-12-18: 0017 (how people sign in) accepted 2026-12-18, written from Dustin's answers:
+  codes last 10 minutes, work once, die after 5 wrong tries, a new one cancels the old; 5
+  requests an hour per email; the forms never reveal who is invited; Google and Microsoft
+  with any account whose email the provider vouches for; sessions in Postgres, 90 days
+  unused; no hosted identity service; platform admins create food drives; Mailpit locally,
+  Mailjet (Dustin's existing account) on the demo. `spec/signin.qnt` written (17 tests,
+  10000 traces clean, mutation check 17 of 17 caught); `CreateFoodDrive` added to
+  `spec/access.qnt` (63 tests). Details in `spec/README.md`.
 - Accepted 2026-12-13: 0006 (hosting in two phases: a stoppable t4g.small EC2 demo at
   `demo.citywidefooddrive.org`, then Lightsail; Terraform with state in S3; Aspire for
   local development only; backups from phase 2).
@@ -112,9 +120,9 @@ and "Image" must pass, and the branch must be up to date with `main`. It applies
 too; no force-push or deletion; linear history. The repo allows squash-merge only and
 deletes merged branches. The pull request template (headings per AGENTS.md How to work 4)
 goes into the first sign-in pull request; Quint in CI comes with the harness.
-Next session: sign-in (step 4) with trace replay and the drift
-checks (0013 D1-D4); how the harness works is in 0013. Settle with Dustin what sign-in
-needs from `access.qnt` and `messaging.qnt`.
+Next session: build the first sign-in slice
+(0017 D11) with trace replay and the drift checks (0013 D1-D4) against `signin.qnt`, split
+into several small pull requests.
 
 1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). ~~The phase model (0004) and the
    `pickups.qnt` changes.~~ Done 2026-12-17 (0011).
