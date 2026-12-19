@@ -27,16 +27,18 @@ changes), 0003 (phone line messages by phase), 0004 (phases at the organization 
 account layout), 0009 (keeping the demo's data), 0010 (one area per driver record, links
 end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 0012
 (messages delivered at least once), 0013 (testing that the code follows the specs) and 0014
-(outcomes of requests in the access spec) before working. In short:
+(outcomes of requests in the access spec) and 0015 ("organization" renamed to "food drive")
+before working. Decisions 0001-0014 say "organization"; it means a food drive. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Aspire for
   local development only. Mailjet for email, Twilio for calls and SMS. Canada only.
 - **Sign-in:** Google, Microsoft, emailed one-time code. No passwords. Invite-only.
-- **Roles:** scoped assignments (user, role, scope). Platform admin, organization admin,
-  organization viewer (read-only stats), region coordinator, area coordinator, call-centre
-  staff. Several per user, within one organization.
+- **Roles:** scoped assignments (user, role, scope). Platform admin, food drive admin,
+  food drive viewer (read-only stats), region coordinator, area coordinator, call-centre
+  staff. Several per user, within one food drive.
 - **Secret links:** per driver, and per route (shareable). Route contacts never sign in.
-- **Isolation:** organizations isolated; Postgres row-level security as a second line.
+- **Isolation:** food drives isolated; Postgres row-level security as a second line. Every
+  request names its food drive (in the URL); the app never derives it from the user (0014).
 - **Retention:** after a drive keep stats, purge donor personal data, carry routes over.
 - **Shape:** one deployable app in modules that follow the specs (Access, Pickups, Routes,
   Messaging), each owning its tables. No state in process memory; outbox and jobs in
@@ -46,7 +48,7 @@ end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 
 
 | Term | Meaning | Rails term |
 |---|---|---|
-| Organization | One food drive (the tenant) | food drive |
+| Food drive | The tenant: one drive, running one event at a time (usually yearly). Called "organization" in decisions 0001-0014 | food drive |
 | Region | Group of areas | stake |
 | Area | Local unit with its own coordinator and drivers | ward |
 | Event | One year's drive: Upcoming, Open, Closed (+ off-season, see 0003) | event |

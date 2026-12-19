@@ -35,7 +35,11 @@ read, move them to `PLAN-ARCHIVE.md`.
   outcomes for outside requests; drift fails the build; Stryker.NET weekly; never against
   AWS). Built together with sign-in.
 - 2026-12-18: `spec/access.qnt` reworked so outside requests record an outcome (0013 D5),
-  written up as 0014 (accepted 2026-12-18). Twelve refusal reasons (starting a running event or
+  written up as 0014 (accepted 2026-12-18).
+- 2026-12-18: "Organization" renamed to "food drive" everywhere except accepted decisions
+  (0015). One food drive runs one event at a time, several a year allowed; one person, one
+  food drive stays, with every request naming its food drive so this can be lifted later
+  (0014). Twelve refusal reasons (starting a running event or
   entering Off-season twice is refused, Dustin 2026-12-18), permission checked first, repeats `Ok`
   with nothing changed, `signIn` (invite-only) and `openLink` added, confirmation by token
   only. 61 tests; 10000 traces clean, every witness reached; mutation check in
@@ -233,15 +237,15 @@ needs from `access.qnt` and `messaging.qnt`.
   pestered); in-app report only. Modelled in `spec/access.qnt` (batch send, resend,
   confirm via link); the report's layout is UI.
 - **Rolodex (directory of everyone involved).** Raised by Dustin 2026-12-17. One place to
-  see who does what in the drive and how to reach them: organization admins, region
+  see who does what in the drive and how to reach them: food drive admins, region
   coordinators, area coordinators, call-centre staff, drivers, maybe route contacts. Most
-  useful at the organization level (e.g. all region coordinators at a glance), but each
+  useful at the food drive level (e.g. all region coordinators at a glance), but each
   level should see the people relevant to it. It reads from the role assignments in
   `spec/access.qnt` (and drivers' areas), so it mostly needs no new data beyond contact
   details. Questions to settle before specifying it:
   1. Who sees whom? Possible rule: you see everyone in your scope and above it (an area
-     coordinator sees their area's drivers, their region coordinator and the organization
-     admins), and organization-level people see everyone. Can an organization viewer see it?
+     coordinator sees their area's drivers, their region coordinator and the food drive
+     admins), and food-drive-level people see everyone. Can a food drive viewer see it?
   2. Which contact details: name, email, phone? People sign in with an email, but drivers
      and route contacts never sign in; do we store a phone for everyone?
   3. Are drivers and route contacts in it, or only people with roles?
@@ -250,7 +254,7 @@ needs from `access.qnt` and `messaging.qnt`.
      drive (it carries over with "use again", 0005), so say so in the retention rules.
   5. Export (CSV, printable list) for coordinators who want it offline?
   Belongs in the Access module; the visibility rule goes into `spec/access.qnt` as a
-  query with an invariant (no one sees contacts outside the rule; organizations stay
+  query with an invariant (no one sees contacts outside the rule; food drives stay
   isolated).
 - **Coordinators assign drivers to late pickups** (0011 D1; not needed today). One more
   operation in `pickups.qnt`; pickups are stored the same way. Coordinators would see
@@ -268,7 +272,7 @@ needs from `access.qnt` and `messaging.qnt`.
   3. Donor personal data reaching third-party AI services: allowed for staff, or kept out?
      Retention (0004 D8) can't reach data copied into someone's agent.
   4. Auditing what agents did, and rate limits.
-- **Self-service sign-up and closing an organization** (Dustin, 2026-12-17; low priority).
-  A new food drive signs up and runs itself without a platform admin; an organization can
-  be closed by its own admins through a proper "close organization" operation with its own
+- **Self-service sign-up and closing a food drive** (Dustin, 2026-12-17; low priority).
+  A new food drive signs up and runs itself without a platform admin; a food drive can
+  be closed by its own admins through a proper "close food drive" operation with its own
   data rules (0010 D8 is why removing the last admin is refused instead).

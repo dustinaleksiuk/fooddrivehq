@@ -5,7 +5,7 @@ changing code; never edit a spec to match broken code.**
 
 | File | What it is |
 |---|---|
-| `pickups.qnt` | Late-pickup lifecycle and the organization's phases for the new system (decisions 0002, 0004, 0005 D16, 0011) |
+| `pickups.qnt` | Late-pickup lifecycle and the food drive's phases for the new system (decisions 0002, 0004, 0005 D16, 0011) |
 | `pickups_test.qnt` | Scenario tests for `pickups.qnt` |
 | `access.qnt` | Roles, scopes, isolation, drivers and their links, carry-over (decisions 0001, 0005, 0010) |
 | `access_test.qnt` | Scenario tests for `access.qnt` |
@@ -36,22 +36,22 @@ quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=40 \
 quint typecheck access.qnt
 quint test access_test.qnt --main=access_test
 quint run access.qnt --main=access_small --max-samples=10000 --max-steps=50 \
-  --invariants assignmentsWellFormed oneOrgPerUser platformAdminExists structureConsistent \
+  --invariants assignmentsWellFormed oneFoodDrivePerUser platformAdminExists structureConsistent \
                linkOnlyForLiveDrivers noLinksInOffSeason linksUnique revokedLinkSeesNothing \
-               confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnOrg isolation \
+               confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnFoodDrive isolation \
                readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined \
                regionCoordConfined refusedChangesNothing platformAdminNeverForbidden \
-               otherOrgsOnlyForbidden revokedLinkRefused onlyInvitedSignIn \
+               otherFoodDrivesOnlyForbidden revokedLinkRefused onlyInvitedSignIn \
   --witnesses wAssign wUnassign wSetStaffActive wCreateRegion wDeleteRegion wCreateArea \
               wDeleteArea wMoveArea wAddDriver wUseAgain wDeleteDriver wReplaceLink \
               wSendConfirmations wResendConfirmation wViewArea wViewStats wUseCallCentre \
               wStartEvent wEnterOffSeason wOffSeasonByDate wDriverConfirms wOpenLink wSignIn \
               wAreaCoordAddsDriver wAreaCoordDeletesDriver wAreaCoordViewsStats \
-              wRegionCoordAssigns wRegionCoordViewsStats wOrgAdminActs wViewerViewsAreaStats \
+              wRegionCoordAssigns wRegionCoordViewsStats wFoodDriveAdminActs wViewerViewsAreaStats \
               wStaffUsesCallCentre wCoordinatorCarriedOver wOffSeasonRevokes wRevokedLink \
-              wForbidden wNotFound wLastPlatformAdmin wLastOrgAdmin wRegionHasAreas \
-              wInOffSeason wNotTakingPart wOtherOrganization wLinkInvalid wNotInvited \
-              wEventAlreadyStarted wNoEventRunning wForbiddenOtherOrg wForbiddenNoRole wRevokedLinkRefused wRepeat
+              wForbidden wNotFound wLastPlatformAdmin wLastFoodDriveAdmin wRegionHasAreas \
+              wInOffSeason wNotTakingPart wOtherFoodDrive wLinkInvalid wNotInvited \
+              wEventAlreadyStarted wNoEventRunning wForbiddenOtherFoodDrive wForbiddenNoRole wRevokedLinkRefused wRepeat
 ```
 
 ```bash
@@ -70,7 +70,7 @@ steps, no violation (about 6 minutes); lowest witness `wNoAreaConfirmed` at 0.9%
 
 ## What `pickups.qnt` covers
 
-- The organization's phase (0004): Upcoming, Open, Closed, Off-season; successive events;
+- The food drive's phase (0004): Upcoming, Open, Closed, Off-season; successive events;
   the three optional dates, counted in days, which always win; manual moves; Off-season by
   hand or by date, which ends the event and purges it; the manual purge in Closed. Purged
   pickups are frozen (0011 D3).
@@ -92,7 +92,7 @@ state rule (such a date never fires, the same as clearing it); the scenario test
 
 ## What it does NOT cover
 
-- Several organizations, regions, roles and permissions, driver links (→ `access.qnt`).
+- Several food drives, regions, roles and permissions, driver links (→ `access.qnt`).
 - Addresses beyond "has an address", duplicate detection, recordings, message text, emails,
   dashboards, phone configuration and what callers hear in each phase (0004 D3), the
   stats freeze, the warning when a manual move would be undone by a date.
@@ -100,7 +100,7 @@ state rule (such a date never fires, the same as clearing it); the scenario test
 
 ## What `access.qnt` covers
 
-- Assignments (user, role, scope) with nested scopes: platform > organization > region >
+- Assignments (user, role, scope) with nested scopes: platform > food drive > region >
   area. One permission rule, `allowed`; `refusal` adds the state rules and decides each
   request's outcome.
 - Outcomes (0013 D5, 0014): every request from outside (a signed-in user, a driver's link,
@@ -109,21 +109,21 @@ state rule (such a date never fires, the same as clearing it); the scenario test
   `Forbidden`. Repeats are `Ok` and change nothing. Requests the app can't send (malformed,
   or creating with an ID in use) are left out. Signing in is invite-only.
 - Invites (a user is their email), regions and areas (create, delete, move), staff active
-  flag, viewers, the call centre as one "use" operation, stats at organization, region and
+  flag, viewers, the call centre as one "use" operation, stats at food drive, region and
   area level.
 - Drivers (0010): each record belongs to one area for good and is managed from it (add, use
   again, replace the link, confirmation emails in a batch or one at a time with the same
   link, delete). A link stays the same all event unless it is replaced; replacing it means
   confirming again. Confirming via the link. Deleting an area deletes its drivers.
 - Phases reduced to two: in an event, and Off-season. Entering Off-season ends every driver
-  link in the organization; starting the next event changes no assignment.
-- The last platform admin can't be removed; the last organization admin can't remove their
+  link in the food drive; starting the next event changes no assignment.
+- The last platform admin can't be removed; the last food drive admin can't remove their
   own role.
 
-Invariants split in two kinds. State invariants (one organization per user, structure
+Invariants split in two kinds. State invariants (one food drive per user, structure
 consistency, link rules, no links in Off-season, confirmation only through the current
 link). Outcome checks (a refusal changes nothing, platform admins are never forbidden,
-other organizations only ever see `Forbidden`, a revoked link is refused, only invited
+other food drives only ever see `Forbidden`, a revoked link is refused, only invited
 emails sign in). Cross-checks on the last operation that went ahead
 (`isolation`, `noEscalation`, `noSelfLockout`, `areaCoordConfined`, `regionCoordConfined`,
 `readOnlyRolesStayReadOnly`) are written independently of `allowed`, so a mistake in the
@@ -131,7 +131,7 @@ permission rule shows up as a violation.
 
 Mutation check (2026-12-17, after 0010): 18 deliberate mistakes, for example an area
 coordinator deleting drivers anywhere in their region, region coordinators seeing
-organization stats, Off-season (by hand or by date) leaving links alive, deleting an area
+food drive stats, Off-season (by hand or by date) leaving links alive, deleting an area
 leaving its drivers, a replaced link keeping its confirmation, an old link still
 confirming. 17 were caught by an invariant. The one not caught, starting an event while one is running,
 changes nothing in this model (a new event only sets the phase); a scenario test covers it.
@@ -139,7 +139,7 @@ The 2026-12-13 check of the earlier version caught nine of nine.
 
 Mutation check of the outcome model (2026-12-18, 0014): 13 deliberate mistakes, for example
 state rules checked before permission, a refused request still applied, any issued token
-accepted, the last-admin and one-organization rules dropped, a repeated "use again"
+accepted, the last-admin and one-food drive rules dropped, a repeated "use again"
 issuing a new link, the call centre open to anyone, an uninvited email signing in. 12
 were caught (the sign-in one only after `onlyInvitedSignIn` was added). The one not caught,
 ignoring a driver's status when matching a link, changes nothing: a deleted driver never
@@ -166,7 +166,7 @@ choices of a disabled step.
 - Phases (0004): reduced to in an event and Off-season, entered by hand or when the
   optional date arrives (dates themselves aren't modelled). Pickups, and what an area's page shows beyond
   "can see it". Postgres row-level security (the spec states the rule it must enforce).
-- Creating organizations, phone configuration, the stats freeze and the purge.
+- Creating food drives, phone configuration, the stats freeze and the purge.
 - UI-only items: the driver cleanup list, "use again" buttons, the duplicate-driver warning
   within an area, the review list of carried-over area coordinators (0010 D5), the
   "already confirmed" page.

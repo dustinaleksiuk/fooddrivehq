@@ -26,7 +26,7 @@ module access {
 
   // ------------------------------------------------------------------ identities
 
-  type OrgId = str
+  type FoodDriveId = str
   type RegionId = str
   type AreaId = str
   type UserId = str      // the user's email: inviting someone creates their user (0005 D5)
@@ -35,20 +35,20 @@ module access {
 
   // ------------------------------------------------------------------ roles and scopes
 
-  // Scopes nest: Platform > Org > Region > Area (0005 D1).
+  // Scopes nest: Platform > FoodDrive > Region > Area (0005 D1).
   type Scope =
     | Platform
-    | OrgScope(OrgId)
+    | FoodDriveScope(FoodDriveId)
     | RegionScope(RegionId)
     | AreaScope(AreaId)
 
   type Role =
-    | PlatformAdmin       // scope Platform only; the only role that crosses organizations
-    | OrgAdmin            // scope OrgScope
-    | OrgViewer           // scope OrgScope; read-only stats; not part of the nesting chain
+    | PlatformAdmin       // scope Platform only; the only role that crosses food drives
+    | FoodDriveAdmin            // scope FoodDriveScope
+    | FoodDriveViewer           // scope FoodDriveScope; read-only stats; not part of the nesting chain
     | RegionCoordinator   // scope RegionScope
     | AreaCoordinator     // scope AreaScope; carries over between events (0010 D5)
-    | Staff               // scope OrgScope; call centre; has an active flag (0005 D12)
+    | Staff               // scope FoodDriveScope; call centre; has an active flag (0005 D12)
 
   type Assignment = { user: UserId, role: Role, scope: Scope }
 
@@ -57,10 +57,10 @@ module access {
   // Regions and areas are finite slots so the model stays small.
   type Slot = NotCreated | Live | Deleted
 
-  type Region = { status: Slot, org: OrgId }        // a region never changes organization
+  type Region = { status: Slot, foodDrive: FoodDriveId }  // a region never changes food drive
   type Area = { status: Slot, region: RegionId }    // an area can move region (0005 D3)
 
-  // An organization is in an event (Upcoming, Open or Closed) or in Off-season (0004).
+  // A food drive is in an event (Upcoming, Open or Closed) or in Off-season (0004).
   type Phase = InEvent | OffSeason
 
   // ------------------------------------------------------------------ drivers
@@ -85,9 +85,9 @@ module access {
     // people
     | Assign(Assignment)                 // also how invites happen
     | Unassign(Assignment)
-    | SetStaffActive((UserId, OrgId, bool))
+    | SetStaffActive((UserId, FoodDriveId, bool))
     // structure
-    | CreateRegion((RegionId, OrgId))
+    | CreateRegion((RegionId, FoodDriveId))
     | DeleteRegion(RegionId)
     | CreateArea((AreaId, RegionId))
     | DeleteArea(AreaId)                 // also deletes the area's drivers (0010 D6)
@@ -101,25 +101,25 @@ module access {
     | ResendConfirmation(DriverId)       // the same link again, e.g. a lost email
     // reading
     | ViewArea(AreaId)                   // its pickups and the driver confirmation report
-    | ViewStats(Scope)                   // an organization's, region's or area's stats
-    | UseCallCentre(OrgId)
+    | ViewStats(Scope)                   // a food drive's, region's or area's stats
+    | UseCallCentre(FoodDriveId)
     // events
-    | StartEvent(OrgId)                  // Off-season -> Upcoming
-    | EnterOffSeason(OrgId)              // by hand; ends the event, driver links end (0010 D4)
+    | StartEvent(FoodDriveId)                  // Off-season -> Upcoming
+    | EnterOffSeason(FoodDriveId)              // by hand; ends the event, driver links end (0010 D4)
 
   // ------------------------------------------------------------------ outcomes (0013 D5, 0014)
 
-  // Why a request was refused. Checked in this order: Forbidden, LastOrgAdmin, NotFound,
+  // Why a request was refused. Checked in this order: Forbidden, LastFoodDriveAdmin, NotFound,
   // then the rest, so someone outside their reach never learns whether a thing exists.
   type Reason =
     | Forbidden           // outside the actor's reach, or the actor holds no fitting role
     | NotFound            // the region, area, driver or staff role doesn't exist (any more)
     | LastPlatformAdmin   // removing the last platform admin
-    | LastOrgAdmin        // the last organization admin removing their own role (0010 D8)
+    | LastFoodDriveAdmin  // the last food drive admin removing their own role (0010 D8)
     | RegionHasAreas      // deleting a region that still has live areas
     | InOffSeason         // drivers can't take part in Off-season (0010 D4)
     | NotTakingPart       // the driver has no link this event
-    | OtherOrganization   // the user is in another organization, or the region is (0001)
+    | OtherFoodDrive      // the user is in another food drive, or the region is (0001)
     | LinkInvalid         // the token is nobody's current link (never issued, replaced, ended)
     | NotInvited          // signing in with an email that holds no assignment
     | EventAlreadyStarted // starting an event while one is running (Dustin, 2026-12-18)
@@ -131,7 +131,7 @@ module access {
 
   // ------------------------------------------------------------------ state
 
-  const ORGS: Set[OrgId]
+  const FOOD_DRIVES: Set[FoodDriveId]
   const REGIONS: Set[RegionId]
   const AREAS: Set[AreaId]
   const USERS: Set[UserId]
@@ -140,8 +140,8 @@ module access {
 
   type State = {
     assignments: Set[Assignment],
-    inactiveStaff: Set[(UserId, OrgId)],
-    phases: OrgId -> Phase,
+    inactiveStaff: Set[(UserId, FoodDriveId)],
+    phases: FoodDriveId -> Phase,
     regions: RegionId -> Region,
     areas: AreaId -> Area,
     drivers: DriverId -> Driver,
@@ -160,10 +160,10 @@ module access {
     actor: UserId,
     op: Op,
     actorRoles: Set[Role],
-    actorOrgs: Set[OrgId],      // organizations of the actor's non-platform assignments
+    actorFoodDrives: Set[FoodDriveId],  // food drives of the actor's non-platform assignments
     actorAreas: Set[AreaId],    // areas the actor coordinates directly
     actorRegions: Set[RegionId],// regions the actor coordinates directly
-    targetOrgs: Set[OrgId],     // organizations the operation reads or changes
+    targetFoodDrives: Set[FoodDriveId], // food drives the operation reads or changes
     opAreas: Set[AreaId],       // the area(s) the operation is about, if any
     opRegions: Set[RegionId],   // the region(s) the operation is about, if any
     changed: bool,              // did the operation change the state?
@@ -179,7 +179,7 @@ module access {
 
   // ------------------------------------------------------------------ functional layer
 
-  pure val NO_ORG: OrgId = ""
+  pure val NO_FOOD_DRIVE: FoodDriveId = ""
   pure val NO_REGION: RegionId = ""
   pure val NO_AREA: AreaId = ""
 
@@ -188,33 +188,33 @@ module access {
   pure def regionLive(st: State, r: RegionId): bool = st.regions.get(r).status == Live
   pure def areaLive(st: State, a: AreaId): bool = st.areas.get(a).status == Live
 
-  pure def regionOrg(st: State, r: RegionId): OrgId =
-    if (st.regions.keys().contains(r)) st.regions.get(r).org else NO_ORG
+  pure def regionFoodDrive(st: State, r: RegionId): FoodDriveId =
+    if (st.regions.keys().contains(r)) st.regions.get(r).foodDrive else NO_FOOD_DRIVE
   pure def areaRegion(st: State, a: AreaId): RegionId =
     if (st.areas.keys().contains(a)) st.areas.get(a).region else NO_REGION
-  pure def areaOrg(st: State, a: AreaId): OrgId = regionOrg(st, areaRegion(st, a))
-  pure def driverOrg(st: State, id: DriverId): OrgId = areaOrg(st, st.drivers.get(id).area)
+  pure def areaFoodDrive(st: State, a: AreaId): FoodDriveId = regionFoodDrive(st, areaRegion(st, a))
+  pure def driverFoodDrive(st: State, id: DriverId): FoodDriveId = areaFoodDrive(st, st.drivers.get(id).area)
 
-  pure def inEvent(st: State, o: OrgId): bool = st.phases.get(o) == InEvent
+  pure def inEvent(st: State, o: FoodDriveId): bool = st.phases.get(o) == InEvent
 
-  pure def scopeOrg(st: State, sc: Scope): OrgId = match sc {
-    | Platform => NO_ORG
-    | OrgScope(o) => o
-    | RegionScope(r) => regionOrg(st, r)
-    | AreaScope(a) => areaOrg(st, a)
+  pure def scopeFoodDrive(st: State, sc: Scope): FoodDriveId = match sc {
+    | Platform => NO_FOOD_DRIVE
+    | FoodDriveScope(o) => o
+    | RegionScope(r) => regionFoodDrive(st, r)
+    | AreaScope(a) => areaFoodDrive(st, a)
   }
 
   pure def scopeLive(st: State, sc: Scope): bool = match sc {
     | Platform => true
-    | OrgScope(_) => true
+    | FoodDriveScope(_) => true
     | RegionScope(r) => regionLive(st, r)
     | AreaScope(a) => areaLive(st, a)
   }
 
-  // 0005 D1: does `outer` contain `target`? Platform > Org > Region > Area.
+  // 0005 D1: does `outer` contain `target`? Platform > FoodDrive > Region > Area.
   pure def covers(st: State, outer: Scope, target: Scope): bool = match outer {
     | Platform => true
-    | OrgScope(o) => scopeOrg(st, target) == o
+    | FoodDriveScope(o) => scopeFoodDrive(st, target) == o
     | RegionScope(r) => match target {
         | RegionScope(r2) => r2 == r
         | AreaScope(a) => areaRegion(st, a) == r
@@ -223,9 +223,9 @@ module access {
     | AreaScope(a) => target == AreaScope(a)
   }
 
-  // The administrative chain. OrgViewer and Staff are other kinds of access (0005 D1).
+  // The administrative chain. FoodDriveViewer and Staff are other kinds of access (0005 D1).
   pure def isChain(role: Role): bool =
-    Set(PlatformAdmin, OrgAdmin, RegionCoordinator, AreaCoordinator).contains(role)
+    Set(PlatformAdmin, FoodDriveAdmin, RegionCoordinator, AreaCoordinator).contains(role)
 
   // u administers `target`: some chain role of theirs sits on a scope containing it.
   pure def governs(st: State, u: UserId, target: Scope): bool =
@@ -237,9 +237,9 @@ module access {
   pure def rolesOf(st: State, u: UserId): Set[Role] =
     st.assignments.filter(x => x.user == u).map(x => x.role)
 
-  pure def userOrgs(st: State, u: UserId): Set[OrgId] =
+  pure def userFoodDrives(st: State, u: UserId): Set[FoodDriveId] =
     st.assignments.filter(x => x.user == u and x.role != PlatformAdmin)
-                  .map(x => scopeOrg(st, x.scope))
+                  .map(x => scopeFoodDrive(st, x.scope))
 
   pure def coordAreas(st: State, u: UserId): Set[AreaId] =
     st.assignments.fold(Set(), (acc, x) =>
@@ -251,25 +251,25 @@ module access {
       if (x.user == u) match x.scope { | RegionScope(r) => acc.union(Set(r)) | _ => acc }
       else acc)
 
-  pure def staffActive(st: State, u: UserId, o: OrgId): bool =
-    hasRoleOn(st, u, Staff, OrgScope(o)) and not(st.inactiveStaff.contains((u, o)))
+  pure def staffActive(st: State, u: UserId, o: FoodDriveId): bool =
+    hasRoleOn(st, u, Staff, FoodDriveScope(o)) and not(st.inactiveStaff.contains((u, o)))
 
   // A role only fits one kind of scope.
   pure def wellFormed(x: Assignment): bool = match x.scope {
     | Platform => x.role == PlatformAdmin
-    | OrgScope(_) => Set(OrgAdmin, OrgViewer, Staff).contains(x.role)
+    | FoodDriveScope(_) => Set(FoodDriveAdmin, FoodDriveViewer, Staff).contains(x.role)
     | RegionScope(_) => x.role == RegionCoordinator
     | AreaScope(_) => x.role == AreaCoordinator
   }
 
   pure def parentScope(st: State, sc: Scope): Scope = match sc {
-    | RegionScope(r) => OrgScope(regionOrg(st, r))
+    | RegionScope(r) => FoodDriveScope(regionFoodDrive(st, r))
     | AreaScope(a) => RegionScope(areaRegion(st, a))
     | _ => sc
   }
 
   // Where you must govern to grant or remove an assignment (0005 D3): coordinators are
-  // appointed from one level up; organization-level roles by an organization admin;
+  // appointed from one level up; food-drive-level roles by a food drive admin;
   // platform admins by a platform admin.
   pure def requiredScope(st: State, x: Assignment): Scope =
     if (x.role == RegionCoordinator or x.role == AreaCoordinator) parentScope(st, x.scope)
@@ -278,15 +278,15 @@ module access {
   pure def platformAdmins(st: State): Set[UserId] =
     st.assignments.filter(x => x.role == PlatformAdmin).map(x => x.user)
 
-  pure def orgAdmins(st: State, o: OrgId): Set[UserId] =
-    st.assignments.filter(x => x.role == OrgAdmin and x.scope == OrgScope(o)).map(x => x.user)
+  pure def foodDriveAdmins(st: State, o: FoodDriveId): Set[UserId] =
+    st.assignments.filter(x => x.role == FoodDriveAdmin and x.scope == FoodDriveScope(o)).map(x => x.user)
 
-  // 0010 D8: the last organization admin removing their own role. A platform admin may.
+  // 0010 D8: the last food drive admin removing their own role. A platform admin may.
   pure def selfLockout(st: State, u: UserId, x: Assignment): bool = and {
-    x.role == OrgAdmin,
+    x.role == FoodDriveAdmin,
     x.user == u,
     not(hasRoleOn(st, u, PlatformAdmin, Platform)),
-    orgAdmins(st, scopeOrg(st, x.scope)) == Set(u),
+    foodDriveAdmins(st, scopeFoodDrive(st, x.scope)) == Set(u),
   }
 
   // --- drivers
@@ -319,7 +319,7 @@ module access {
 
   // --- operations: requests the app cannot express. The app generates IDs (0013 D4), so
   // "create with an ID in use" can't be sent; its command types fit each role to its kind
-  // of scope, and stats exist only per organization, region or area. These are left out of
+  // of scope, and stats exist only per food drive, region or area. These are left out of
   // the spec (decision 0014), not refused.
 
   pure def expressible(st: State, op: Op): bool = match op {
@@ -349,15 +349,15 @@ module access {
   pure def stateRefusal(st: State, op: Op): Option[Reason] = match op {
     | Assign(x) =>
         if (not(scopeLive(st, x.scope))) Some(NotFound)
-        // a user works within one organization (0001)
+        // a user works within one food drive (0001)
         else if (x.role != PlatformAdmin and
-                 userOrgs(st, x.user).exists(o => o != scopeOrg(st, x.scope))) Some(OtherOrganization)
+                 userFoodDrives(st, x.user).exists(o => o != scopeFoodDrive(st, x.scope))) Some(OtherFoodDrive)
         else None
     | Unassign(x) =>
         if (x.role == PlatformAdmin and st.assignments.contains(x) and platformAdmins(st).size() == 1)
           Some(LastPlatformAdmin)
         else None
-    | SetStaffActive(x) => if (hasRoleOn(st, x._1, Staff, OrgScope(x._2))) None else Some(NotFound)
+    | SetStaffActive(x) => if (hasRoleOn(st, x._1, Staff, FoodDriveScope(x._2))) None else Some(NotFound)
     | CreateRegion(_) => None
     | DeleteRegion(r) =>
         if (not(regionLive(st, r))) Some(NotFound)
@@ -367,17 +367,17 @@ module access {
     | DeleteArea(a) => liveArea(st, a)
     | MoveArea(x) =>
         if (not(areaLive(st, x._1) and regionLive(st, x._2))) Some(NotFound)
-        else if (regionOrg(st, x._2) != areaOrg(st, x._1)) Some(OtherOrganization)
+        else if (regionFoodDrive(st, x._2) != areaFoodDrive(st, x._1)) Some(OtherFoodDrive)
         else None
     // No driver takes part in Off-season (0010 D4).
     | AddDriver(x) =>
         if (not(areaLive(st, x._2))) Some(NotFound)
-        else if (not(inEvent(st, areaOrg(st, x._2)))) Some(InOffSeason)
+        else if (not(inEvent(st, areaFoodDrive(st, x._2)))) Some(InOffSeason)
         else None
     | UseAgain(id) =>
         if (st.drivers.get(id).status != Live) Some(NotFound)
         else if (isSome(st.drivers.get(id).link)) None    // already taking part: a repeat
-        else if (not(inEvent(st, driverOrg(st, id)))) Some(InOffSeason)
+        else if (not(inEvent(st, driverFoodDrive(st, id)))) Some(InOffSeason)
         else None
     | DeleteDriver(id) => liveDriver(st, id)
     | ReplaceLink(id) => driverWithLink(st, id)
@@ -396,9 +396,9 @@ module access {
   pure def allowed(st: State, u: UserId, op: Op): bool = match op {
     | Assign(x) => governs(st, u, requiredScope(st, x))
     | Unassign(x) => governs(st, u, requiredScope(st, x))
-    | SetStaffActive(x) => governs(st, u, OrgScope(x._2))
-    | CreateRegion(x) => governs(st, u, OrgScope(x._2))
-    | DeleteRegion(r) => governs(st, u, OrgScope(regionOrg(st, r)))
+    | SetStaffActive(x) => governs(st, u, FoodDriveScope(x._2))
+    | CreateRegion(x) => governs(st, u, FoodDriveScope(x._2))
+    | DeleteRegion(r) => governs(st, u, FoodDriveScope(regionFoodDrive(st, r)))
     | CreateArea(x) => governs(st, u, RegionScope(x._2))
     | DeleteArea(a) => governs(st, u, RegionScope(areaRegion(st, a)))
     // both the region it leaves and the region it joins
@@ -411,12 +411,12 @@ module access {
     | SendConfirmations(a) => governs(st, u, AreaScope(a))
     | ResendConfirmation(id) => governs(st, u, AreaScope(driverArea(st, id)))
     | ViewArea(a) => governs(st, u, AreaScope(a))
-    // 0010 D7: stats at any level you govern; viewers see every level of their organization
+    // 0010 D7: stats at any level you govern; viewers see every level of their food drive
     | ViewStats(sc) =>
-        governs(st, u, sc) or hasRoleOn(st, u, OrgViewer, OrgScope(scopeOrg(st, sc)))
-    | UseCallCentre(o) => governs(st, u, OrgScope(o)) or staffActive(st, u, o)
-    | StartEvent(o) => governs(st, u, OrgScope(o))
-    | EnterOffSeason(o) => governs(st, u, OrgScope(o))
+        governs(st, u, sc) or hasRoleOn(st, u, FoodDriveViewer, FoodDriveScope(scopeFoodDrive(st, sc)))
+    | UseCallCentre(o) => governs(st, u, FoodDriveScope(o)) or staffActive(st, u, o)
+    | StartEvent(o) => governs(st, u, FoodDriveScope(o))
+    | EnterOffSeason(o) => governs(st, u, FoodDriveScope(o))
   }
 
   // The outcome of a signed-in user's request: permission first, then the last-admin
@@ -424,7 +424,7 @@ module access {
   pure def refusal(st: State, u: UserId, op: Op): Option[Reason] =
     if (not(allowed(st, u, op))) Some(Forbidden)
     else match op {
-      | Unassign(x) => if (selfLockout(st, u, x)) Some(LastOrgAdmin) else stateRefusal(st, op)
+      | Unassign(x) => if (selfLockout(st, u, x)) Some(LastFoodDriveAdmin) else stateRefusal(st, op)
       | _ => stateRefusal(st, op)
     }
 
@@ -441,12 +441,12 @@ module access {
     }),
   }
 
-  // 0010 D4: Off-season ends every driver's participation in the organization.
-  pure def enterOffSeason(st: State, o: OrgId): State = { ...st,
+  // 0010 D4: Off-season ends every driver's participation in the food drive.
+  pure def enterOffSeason(st: State, o: FoodDriveId): State = { ...st,
     phases: st.phases.set(o, OffSeason),
     drivers: st.drivers.keys().mapBy(id => {
       val d = st.drivers.get(id)
-      if (d.status == Live and areaOrg(st, d.area) == o) endParticipation(d) else d
+      if (d.status == Live and areaFoodDrive(st, d.area) == o) endParticipation(d) else d
     }),
   }
 
@@ -454,14 +454,14 @@ module access {
     | Assign(x) => { ...st, assignments: st.assignments.union(Set(x)) }
     | Unassign(x) => { ...st,
         assignments: st.assignments.exclude(Set(x)),
-        inactiveStaff: if (x.role == Staff) st.inactiveStaff.exclude(Set((x.user, scopeOrg(st, x.scope))))
+        inactiveStaff: if (x.role == Staff) st.inactiveStaff.exclude(Set((x.user, scopeFoodDrive(st, x.scope))))
                        else st.inactiveStaff,
       }
     | SetStaffActive(x) => { ...st,
         inactiveStaff: if (x._3) st.inactiveStaff.exclude(Set((x._1, x._2)))
                        else st.inactiveStaff.union(Set((x._1, x._2))),
       }
-    | CreateRegion(x) => { ...st, regions: st.regions.set(x._1, { status: Live, org: x._2 }) }
+    | CreateRegion(x) => { ...st, regions: st.regions.set(x._1, { status: Live, foodDrive: x._2 }) }
     | DeleteRegion(r) => { ...st,
         regions: st.regions.set(r, { ...st.regions.get(r), status: Deleted }),
         assignments: st.assignments.filter(x => x.scope != RegionScope(r)),
@@ -497,23 +497,23 @@ module access {
 
   // --- facts recorded in the ghost variable
 
-  pure def targetOrgs(st: State, op: Op): Set[OrgId] = match op {
-    | Assign(x) => Set(scopeOrg(st, x.scope)).exclude(Set(NO_ORG))
-    | Unassign(x) => Set(scopeOrg(st, x.scope)).exclude(Set(NO_ORG))
+  pure def targetFoodDrives(st: State, op: Op): Set[FoodDriveId] = match op {
+    | Assign(x) => Set(scopeFoodDrive(st, x.scope)).exclude(Set(NO_FOOD_DRIVE))
+    | Unassign(x) => Set(scopeFoodDrive(st, x.scope)).exclude(Set(NO_FOOD_DRIVE))
     | SetStaffActive(x) => Set(x._2)
     | CreateRegion(x) => Set(x._2)
-    | DeleteRegion(r) => Set(regionOrg(st, r))
-    | CreateArea(x) => Set(regionOrg(st, x._2))
-    | DeleteArea(a) => Set(areaOrg(st, a))
-    | MoveArea(x) => Set(areaOrg(st, x._1), regionOrg(st, x._2))
-    | AddDriver(x) => Set(areaOrg(st, x._2))
-    | UseAgain(id) => Set(driverOrg(st, id))
-    | DeleteDriver(id) => Set(driverOrg(st, id))
-    | ReplaceLink(id) => Set(driverOrg(st, id))
-    | SendConfirmations(a) => Set(areaOrg(st, a))
-    | ResendConfirmation(id) => Set(driverOrg(st, id))
-    | ViewArea(a) => Set(areaOrg(st, a))
-    | ViewStats(sc) => Set(scopeOrg(st, sc))
+    | DeleteRegion(r) => Set(regionFoodDrive(st, r))
+    | CreateArea(x) => Set(regionFoodDrive(st, x._2))
+    | DeleteArea(a) => Set(areaFoodDrive(st, a))
+    | MoveArea(x) => Set(areaFoodDrive(st, x._1), regionFoodDrive(st, x._2))
+    | AddDriver(x) => Set(areaFoodDrive(st, x._2))
+    | UseAgain(id) => Set(driverFoodDrive(st, id))
+    | DeleteDriver(id) => Set(driverFoodDrive(st, id))
+    | ReplaceLink(id) => Set(driverFoodDrive(st, id))
+    | SendConfirmations(a) => Set(areaFoodDrive(st, a))
+    | ResendConfirmation(id) => Set(driverFoodDrive(st, id))
+    | ViewArea(a) => Set(areaFoodDrive(st, a))
+    | ViewStats(sc) => Set(scopeFoodDrive(st, sc))
     | UseCallCentre(o) => Set(o)
     | StartEvent(o) => Set(o)
     | EnterOffSeason(o) => Set(o)
@@ -560,13 +560,13 @@ module access {
 
   // ------------------------------------------------------------------ state machine
 
-  // Every organization starts in Off-season: it has no current event yet (0004).
+  // Every food drive starts in Off-season: it has no current event yet (0004).
   action init = all {
     s' = {
       assignments: PLATFORM_ADMINS.map(u => { user: u, role: PlatformAdmin, scope: Platform }),
       inactiveStaff: Set(),
-      phases: ORGS.mapBy(_ => OffSeason),
-      regions: REGIONS.mapBy(_ => { status: NotCreated, org: NO_ORG }),
+      phases: FOOD_DRIVES.mapBy(_ => OffSeason),
+      regions: REGIONS.mapBy(_ => { status: NotCreated, foodDrive: NO_FOOD_DRIVE }),
       areas: AREAS.mapBy(_ => { status: NotCreated, region: NO_REGION }),
       drivers: DRIVERS.mapBy(_ => EMPTY_DRIVER),
       nextToken: 0,
@@ -589,9 +589,9 @@ module access {
       lastResult' = result,
       lastOp' = Some({
         actor: u, op: op,
-        actorRoles: rolesOf(s, u), actorOrgs: userOrgs(s, u),
+        actorRoles: rolesOf(s, u), actorFoodDrives: userFoodDrives(s, u),
         actorAreas: coordAreas(s, u), actorRegions: coordRegions(s, u),
-        targetOrgs: targetOrgs(s, op), opAreas: opAreas(s, op), opRegions: opRegions(s, op),
+        targetFoodDrives: targetFoodDrives(s, op), opAreas: opAreas(s, op), opRegions: opRegions(s, op),
         changed: after != s,
         linksEnded: liveLinks(s).exclude(liveLinks(after)) != Set(),
       }),
@@ -647,9 +647,9 @@ module access {
     lastCaller' = Email(u),
   }
 
-  // The organization's optional "Off-season at" date arrives (0004): the same effect as an
+  // The food drive's optional "Off-season at" date arrives (0004): the same effect as an
   // admin entering Off-season by hand, with nobody signed in. A system step: still guarded.
-  action offSeasonByDate(o: OrgId): bool = {
+  action offSeasonByDate(o: FoodDriveId): bool = {
     val after = enterOffSeason(s, o)
     all {
       inEvent(s, o),
@@ -665,13 +665,13 @@ module access {
 
   val ALL_ASSIGNMENTS: Set[Assignment] =
     USERS.map(u => { user: u, role: PlatformAdmin, scope: Platform })
-      .union(tuples(USERS, Set(OrgAdmin, OrgViewer, Staff), ORGS)
-               .map(p => { user: p._1, role: p._2, scope: OrgScope(p._3) }))
+      .union(tuples(USERS, Set(FoodDriveAdmin, FoodDriveViewer, Staff), FOOD_DRIVES)
+               .map(p => { user: p._1, role: p._2, scope: FoodDriveScope(p._3) }))
       .union(tuples(USERS, REGIONS).map(p => { user: p._1, role: RegionCoordinator, scope: RegionScope(p._2) }))
       .union(tuples(USERS, AREAS).map(p => { user: p._1, role: AreaCoordinator, scope: AreaScope(p._2) }))
 
   val STATS_SCOPES: Set[Scope] =
-    ORGS.map(o => OrgScope(o)).union(REGIONS.map(r => RegionScope(r))).union(AREAS.map(a => AreaScope(a)))
+    FOOD_DRIVES.map(o => FoodDriveScope(o)).union(REGIONS.map(r => RegionScope(r))).union(AREAS.map(a => AreaScope(a)))
 
   // Each branch draws only the choices it needs: the simulator searches the choices of a
   // disabled step, so shared choices across all branches make every step very slow.
@@ -690,10 +690,10 @@ module access {
   action requests(ahead: bool): bool = any {
     { nondet u = actors.oneOf()  nondet x = ALL_ASSIGNMENTS.oneOf()  request(u, Assign(x), ahead) },
     { nondet u = actors.oneOf()  nondet x = s.assignments.oneOf()  request(u, Unassign(x), ahead) },
-    { nondet u = actors.oneOf()  nondet u2 = USERS.oneOf()  nondet o = ORGS.oneOf()
+    { nondet u = actors.oneOf()  nondet u2 = USERS.oneOf()  nondet o = FOOD_DRIVES.oneOf()
       nondet b = Set(true, false).oneOf()
       request(u, SetStaffActive((u2, o, b)), ahead) },
-    { nondet u = actors.oneOf()  nondet r = REGIONS.oneOf()  nondet o = ORGS.oneOf()
+    { nondet u = actors.oneOf()  nondet r = REGIONS.oneOf()  nondet o = FOOD_DRIVES.oneOf()
       request(u, CreateRegion((r, o)), ahead) },
     { nondet u = actors.oneOf()  nondet r = REGIONS.oneOf()  request(u, DeleteRegion(r), ahead) },
     { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  nondet r = REGIONS.oneOf()
@@ -710,15 +710,15 @@ module access {
     { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  request(u, ResendConfirmation(d), ahead) },
     { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  request(u, ViewArea(a), ahead) },
     { nondet u = actors.oneOf()  nondet sc = STATS_SCOPES.oneOf()  request(u, ViewStats(sc), ahead) },
-    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  request(u, UseCallCentre(o), ahead) },
-    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  request(u, StartEvent(o), ahead) },
-    { nondet u = actors.oneOf()  nondet o = ORGS.oneOf()  request(u, EnterOffSeason(o), ahead) },
+    { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  request(u, UseCallCentre(o), ahead) },
+    { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  request(u, StartEvent(o), ahead) },
+    { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  request(u, EnterOffSeason(o), ahead) },
     // links and sign-in: when going ahead, only current links and invited users
     { nondet t = (if (ahead) liveLinks(s) else 0.to(s.nextToken)).oneOf()  driverConfirms(t) },
     { nondet t = (if (ahead) liveLinks(s) else 0.to(s.nextToken)).oneOf()  openLink(t) },
     { nondet u = (if (ahead) actorsWithRoles else USERS).oneOf()  signIn(u) },
     // the system's own step, here so that it is as rare as any one request
-    { nondet o = ORGS.oneOf()  offSeasonByDate(o) },
+    { nondet o = FOOD_DRIVES.oneOf()  offSeasonByDate(o) },
   }
 
   def actorsWithRoles: Set[UserId] = s.assignments.map(x => x.user)
@@ -738,8 +738,8 @@ module access {
   // Every assignment pairs a role with its kind of scope.
   val assignmentsWellFormed = s.assignments.forall(x => wellFormed(x))
 
-  // A user's non-platform assignments are all in one organization (0001).
-  val oneOrgPerUser = USERS.forall(u => userOrgs(s, u).size() <= 1)
+  // A user's non-platform assignments are all in one food drive (0001).
+  val oneFoodDrivePerUser = USERS.forall(u => userFoodDrives(s, u).size() <= 1)
 
   // There is always someone who can fix things.
   val platformAdminExists = platformAdmins(s).size() >= 1
@@ -755,9 +755,9 @@ module access {
   val linkOnlyForLiveDrivers = DRIVERS.forall(id =>
     isSome(s.drivers.get(id).link) implies s.drivers.get(id).status == Live)
 
-  // 0010 D4: no driver link exists while the organization is in Off-season.
+  // 0010 D4: no driver link exists while the food drive is in Off-season.
   val noLinksInOffSeason = DRIVERS.forall(id =>
-    isSome(s.drivers.get(id).link) implies inEvent(s, driverOrg(s, id)))
+    isSome(s.drivers.get(id).link) implies inEvent(s, driverFoodDrive(s, id)))
 
   // No two drivers share a link, so a link never shows someone else's area.
   val linksUnique = tuples(DRIVERS, DRIVERS).forall(p =>
@@ -783,10 +783,10 @@ module access {
     }
   })
 
-  // Every non-platform assignment is in its holder's one organization: an organization's
-  // coordinators never hold a scope in another organization, even after areas move.
-  val coordinatorsInOwnOrg = s.assignments.forall(x =>
-    x.role != PlatformAdmin implies userOrgs(s, x.user) == Set(scopeOrg(s, x.scope)))
+  // Every non-platform assignment is in its holder's one food drive: a food drive's
+  // coordinators never hold a scope in another food drive, even after areas move.
+  val coordinatorsInOwnFoodDrive = s.assignments.forall(x =>
+    x.role != PlatformAdmin implies userFoodDrives(s, x.user) == Set(scopeFoodDrive(s, x.scope)))
 
   // --- Cross-checks on the last operation. Written independently of `allowed`, so a mistake
   // in the permission rule shows up as a violation here. They apply to requests that went
@@ -799,17 +799,17 @@ module access {
   def lastRequest(pred: OpRecord => bool): bool =
     match lastOp { | Some(rec) => pred(rec) | None => true }
 
-  pure val READ_ONLY_ROLES = Set(OrgViewer, Staff)
-  pure val ABOVE_AREA = Set(PlatformAdmin, OrgAdmin, RegionCoordinator)
+  pure val READ_ONLY_ROLES = Set(FoodDriveViewer, Staff)
+  pure val ABOVE_AREA = Set(PlatformAdmin, FoodDriveAdmin, RegionCoordinator)
 
   // The operations on one area's drivers, its page and its confirmations.
   pure def isAreaWork(op: Op): bool = Set(
     "AddDriver", "UseAgain", "DeleteDriver", "ReplaceLink",
     "SendConfirmations", "ResendConfirmation", "ViewArea").contains(opName(op))
 
-  // Isolation: anyone but a platform admin only reads or changes their own organization.
+  // Isolation: anyone but a platform admin only reads or changes their own food drive.
   val isolation = lastOpOk(rec =>
-    not(rec.actorRoles.contains(PlatformAdmin)) implies rec.targetOrgs.subseteq(rec.actorOrgs))
+    not(rec.actorRoles.contains(PlatformAdmin)) implies rec.targetFoodDrives.subseteq(rec.actorFoodDrives))
 
   // Viewers only see stats; staff only use the call centre.
   val readOnlyRolesStayReadOnly = lastOpOk(rec =>
@@ -825,17 +825,17 @@ module access {
       | Some(role) =>
           if (role == PlatformAdmin) rec.actorRoles.contains(PlatformAdmin)
           else if (role == AreaCoordinator) rec.actorRoles.intersect(ABOVE_AREA) != Set()
-          else rec.actorRoles.intersect(Set(PlatformAdmin, OrgAdmin)) != Set()
+          else rec.actorRoles.intersect(Set(PlatformAdmin, FoodDriveAdmin)) != Set()
       | None => true
     }
   })
 
-  // 0010 D8: an organization admin who isn't a platform admin never removes their own role
-  // and leaves the organization with no admin.
+  // 0010 D8: a food drive admin who isn't a platform admin never removes their own role
+  // and leaves the food drive with no admin.
   val noSelfLockout = lastOpOk(rec => match rec.op {
     | Unassign(x) =>
-        (x.role == OrgAdmin and x.user == rec.actor and not(rec.actorRoles.contains(PlatformAdmin)))
-          implies s.assignments.exists(y => y.role == OrgAdmin and y.scope == x.scope)
+        (x.role == FoodDriveAdmin and x.user == rec.actor and not(rec.actorRoles.contains(PlatformAdmin)))
+          implies s.assignments.exists(y => y.role == FoodDriveAdmin and y.scope == x.scope)
     | _ => true
   })
 
@@ -845,7 +845,7 @@ module access {
     (rec.actorRoles.intersect(ABOVE_AREA) == Set()) implies (
       if (isAreaWork(rec.op)) inOwnArea
       else match rec.op {
-        | ViewStats(sc) => rec.actorRoles.contains(OrgViewer) or
+        | ViewStats(sc) => rec.actorRoles.contains(FoodDriveViewer) or
             (inOwnArea and match sc { | AreaScope(_) => true | _ => false })
         | UseCallCentre(_) => true
         | _ => false
@@ -857,7 +857,7 @@ module access {
   val regionCoordConfined = lastOpOk(rec => {
     val inOwnRegions = rec.opRegions != Set() and rec.opRegions.subseteq(rec.actorRegions)
     val inReach = inOwnRegions or (rec.opAreas != Set() and rec.opAreas.subseteq(rec.actorAreas))
-    (rec.actorRoles.intersect(Set(PlatformAdmin, OrgAdmin)) == Set() and
+    (rec.actorRoles.intersect(Set(PlatformAdmin, FoodDriveAdmin)) == Set() and
      rec.actorRoles.contains(RegionCoordinator)) implies match rec.op {
       | Assign(x) => x.role == AreaCoordinator and inOwnRegions
       | Unassign(x) => x.role == AreaCoordinator and inOwnRegions
@@ -876,8 +876,8 @@ module access {
       | SendConfirmations(_) => inReach
       | ResendConfirmation(_) => inReach
       | ViewArea(_) => inReach
-      | ViewStats(sc) => rec.actorRoles.contains(OrgViewer) or
-          (inReach and match sc { | OrgScope(_) => false | _ => true })
+      | ViewStats(sc) => rec.actorRoles.contains(FoodDriveViewer) or
+          (inReach and match sc { | FoodDriveScope(_) => false | _ => true })
       | UseCallCentre(_) => true
       | StartEvent(_) => false
       | EnterOffSeason(_) => false
@@ -893,10 +893,10 @@ module access {
   val platformAdminNeverForbidden = lastRequest(rec =>
     rec.actorRoles.contains(PlatformAdmin) implies lastResult != Refused(Forbidden))
 
-  // Outside your own organization the answer is always Forbidden, never a reason that would
+  // Outside your own food drive the answer is always Forbidden, never a reason that would
   // say whether the thing exists or what state it is in. Stronger than `isolation`.
-  val otherOrgsOnlyForbidden = lastRequest(rec =>
-    (not(rec.actorRoles.contains(PlatformAdmin)) and not(rec.targetOrgs.subseteq(rec.actorOrgs)))
+  val otherFoodDrivesOnlyForbidden = lastRequest(rec =>
+    (not(rec.actorRoles.contains(PlatformAdmin)) and not(rec.targetFoodDrives.subseteq(rec.actorFoodDrives)))
       implies lastResult == Refused(Forbidden))
 
   // A revoked or replaced link is refused, whatever is asked of it.
@@ -942,18 +942,18 @@ module access {
   val wForbidden = lastResult == Refused(Forbidden)
   val wNotFound = lastResult == Refused(NotFound)
   val wLastPlatformAdmin = lastResult == Refused(LastPlatformAdmin)
-  val wLastOrgAdmin = lastResult == Refused(LastOrgAdmin)
+  val wLastFoodDriveAdmin = lastResult == Refused(LastFoodDriveAdmin)
   val wRegionHasAreas = lastResult == Refused(RegionHasAreas)
   val wInOffSeason = lastResult == Refused(InOffSeason)
   val wNotTakingPart = lastResult == Refused(NotTakingPart)
-  val wOtherOrganization = lastResult == Refused(OtherOrganization)
+  val wOtherFoodDrive = lastResult == Refused(OtherFoodDrive)
   val wLinkInvalid = lastResult == Refused(LinkInvalid)
   val wNotInvited = lastResult == Refused(NotInvited)
   val wEventAlreadyStarted = lastResult == Refused(EventAlreadyStarted)
   val wNoEventRunning = lastResult == Refused(NoEventRunning)
-  // Forbidden for someone in another organization, and for someone with no role at all
-  val wForbiddenOtherOrg = wForbidden and lastRequest(rec =>
-    rec.actorOrgs != Set() and not(rec.targetOrgs.subseteq(rec.actorOrgs)))
+  // Forbidden for someone in another food drive, and for someone with no role at all
+  val wForbiddenOtherFoodDrive = wForbidden and lastRequest(rec =>
+    rec.actorFoodDrives != Set() and not(rec.targetFoodDrives.subseteq(rec.actorFoodDrives)))
   val wForbiddenNoRole = wForbidden and lastRequest(rec => rec.actorRoles == Set())
   // A link that once worked, refused
   val wRevokedLinkRefused = wLinkInvalid and match lastCaller {
@@ -972,13 +972,13 @@ module access {
   val wAreaCoordViewsStats = lastBy(Set(AreaCoordinator), "ViewStats")
   val wRegionCoordAssigns = lastBy(Set(RegionCoordinator), "Assign")
   val wRegionCoordViewsStats = lastBy(Set(RegionCoordinator), "ViewStats")
-  val wOrgAdminActs = lastOpOk(rec => rec.actorRoles == Set(OrgAdmin)) and isSome(lastOp) and lastResult == Ok
-  val wViewerViewsAreaStats = lastBy(Set(OrgViewer), "ViewStats") and
+  val wFoodDriveAdminActs = lastOpOk(rec => rec.actorRoles == Set(FoodDriveAdmin)) and isSome(lastOp) and lastResult == Ok
+  val wViewerViewsAreaStats = lastBy(Set(FoodDriveViewer), "ViewStats") and
     lastOpOk(rec => rec.opAreas != Set())
   val wStaffUsesCallCentre = lastBy(Set(Staff), "UseCallCentre")
   // A new event starts with area coordinators carried over.
   val wCoordinatorCarriedOver = lastOpOk(rec => match rec.op {
-    | StartEvent(o) => s.assignments.exists(x => x.role == AreaCoordinator and scopeOrg(s, x.scope) == o)
+    | StartEvent(o) => s.assignments.exists(x => x.role == AreaCoordinator and scopeFoodDrive(s, x.scope) == o)
     | _ => false
   }) and isSome(lastOp) and lastResult == Ok and lastOpOk(rec => rec.changed)
   // Off-season ended a driver's link.
@@ -990,7 +990,7 @@ module access {
 // A small concrete instance to run.
 module access_small {
   import access(
-    ORGS = Set("o1", "o2"),
+    FOOD_DRIVES = Set("fd1", "fd2"),
     REGIONS = Set("r1", "r2", "r3"),
     AREAS = Set("a1", "a2", "a3", "a4"),
     USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),

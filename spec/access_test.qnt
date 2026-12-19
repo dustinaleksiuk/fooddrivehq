@@ -3,7 +3,7 @@
 // Run: quint test access_test.qnt --main=access_test
 module access_test {
   import access(
-    ORGS = Set("o1", "o2"),
+    FOOD_DRIVES = Set("fd1", "fd2"),
     REGIONS = Set("r1", "r2", "r3"),
     AREAS = Set("a1", "a2", "a3", "a4"),
     USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),
@@ -23,25 +23,25 @@ module access_test {
   def okUnchanged: bool =
     lastResult == Ok and match lastOp { | Some(rec) => not(rec.changed) | None => false }
 
-  // Organization o1 has regions r1 (areas a1, a2) and r2 (area a3); o2 has r3 (area a4).
-  // olive: o1 admin. rita: r1 coordinator. ann: a1 coordinator. vic: o1 viewer. sam: o1 staff.
-  // Both organizations are in an event.
+  // Food drive fd1 has regions r1 (areas a1, a2) and r2 (area a3); fd2 has r3 (area a4).
+  // olive: fd1 admin. rita: r1 coordinator. ann: a1 coordinator. vic: fd1 viewer. sam: fd1 staff.
+  // Both food drives are in an event.
   run setup =
     init
-      .then(actOk("pat", CreateRegion(("r1", "o1"))))
-      .then(actOk("pat", CreateRegion(("r2", "o1"))))
-      .then(actOk("pat", CreateRegion(("r3", "o2"))))
+      .then(actOk("pat", CreateRegion(("r1", "fd1"))))
+      .then(actOk("pat", CreateRegion(("r2", "fd1"))))
+      .then(actOk("pat", CreateRegion(("r3", "fd2"))))
       .then(actOk("pat", CreateArea(("a1", "r1"))))
       .then(actOk("pat", CreateArea(("a2", "r1"))))
       .then(actOk("pat", CreateArea(("a3", "r2"))))
       .then(actOk("pat", CreateArea(("a4", "r3"))))
-      .then(actOk("pat", Assign(asg("olive", OrgAdmin, OrgScope("o1")))))
+      .then(actOk("pat", Assign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
       .then(actOk("olive", Assign(asg("rita", RegionCoordinator, RegionScope("r1")))))
       .then(actOk("rita", Assign(asg("ann", AreaCoordinator, AreaScope("a1")))))
-      .then(actOk("olive", Assign(asg("vic", OrgViewer, OrgScope("o1")))))
-      .then(actOk("olive", Assign(asg("sam", Staff, OrgScope("o1")))))
-      .then(actOk("olive", StartEvent("o1")))
-      .then(actOk("pat", StartEvent("o2")))
+      .then(actOk("olive", Assign(asg("vic", FoodDriveViewer, FoodDriveScope("fd1")))))
+      .then(actOk("olive", Assign(asg("sam", Staff, FoodDriveScope("fd1")))))
+      .then(actOk("olive", StartEvent("fd1")))
+      .then(actOk("pat", StartEvent("fd2")))
 
   // --- Roles and scopes
 
@@ -70,11 +70,11 @@ module access_test {
       .then(actOk("rita", Assign(asg("vic", AreaCoordinator, AreaScope("a2")))))
       .then(act("rita", Assign(asg("vic", AreaCoordinator, AreaScope("a3"))))).expect(refusedWith(Forbidden))
 
-  run regionCoordCannotAppointOrgAdminTest =
-    setup.then(act("rita", Assign(asg("vic", OrgAdmin, OrgScope("o1"))))).expect(refusedWith(Forbidden))
+  run regionCoordCannotAppointFoodDriveAdminTest =
+    setup.then(act("rita", Assign(asg("vic", FoodDriveAdmin, FoodDriveScope("fd1"))))).expect(refusedWith(Forbidden))
 
-  run orgAdminAppointsOrgAdminTest =
-    setup.then(actOk("olive", Assign(asg("rita", OrgAdmin, OrgScope("o1")))))
+  run foodDriveAdminAppointsFoodDriveAdminTest =
+    setup.then(actOk("olive", Assign(asg("rita", FoodDriveAdmin, FoodDriveScope("fd1")))))
 
   run onlyPlatformAdminAppointsPlatformAdminTest =
     setup.then(act("olive", Assign(asg("vic", PlatformAdmin, Platform)))).expect(refusedWith(Forbidden))
@@ -83,41 +83,41 @@ module access_test {
     setup.then(act("pat", Unassign(asg("pat", PlatformAdmin, Platform)))).expect(refusedWith(LastPlatformAdmin))
 
   // 0010 D8
-  run lastOrgAdminCannotRemoveSelfTest =
-    setup.then(act("olive", Unassign(asg("olive", OrgAdmin, OrgScope("o1"))))).expect(refusedWith(LastOrgAdmin))
+  run lastFoodDriveAdminCannotRemoveSelfTest =
+    setup.then(act("olive", Unassign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1"))))).expect(refusedWith(LastFoodDriveAdmin))
 
-  run lastOrgAdminRemovedByPlatformAdminTest =
-    setup.then(actOk("pat", Unassign(asg("olive", OrgAdmin, OrgScope("o1")))))
+  run lastFoodDriveAdminRemovedByPlatformAdminTest =
+    setup.then(actOk("pat", Unassign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
 
-  run orgAdminLeavesWhenAnotherExistsTest =
+  run foodDriveAdminLeavesWhenAnotherExistsTest =
     setup
-      .then(actOk("olive", Assign(asg("rita", OrgAdmin, OrgScope("o1")))))
-      .then(actOk("olive", Unassign(asg("olive", OrgAdmin, OrgScope("o1")))))
+      .then(actOk("olive", Assign(asg("rita", FoodDriveAdmin, FoodDriveScope("fd1")))))
+      .then(actOk("olive", Unassign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
 
   // --- Isolation
 
-  run orgAdminCannotSeeOtherOrgTest =
+  run foodDriveAdminCannotSeeOtherFoodDriveTest =
     setup.then(act("olive", ViewArea("a4"))).expect(refusedWith(Forbidden))
 
-  run orgAdminCannotChangeOtherOrgTest =
+  run foodDriveAdminCannotChangeOtherFoodDriveTest =
     setup.then(act("olive", AddDriver(("dana", "a4")))).expect(refusedWith(Forbidden))
 
-  run userStaysInOneOrgTest =
-    setup.then(act("pat", Assign(asg("ann", OrgViewer, OrgScope("o2"))))).expect(refusedWith(OtherOrganization))
+  run userStaysInOneFoodDriveTest =
+    setup.then(act("pat", Assign(asg("ann", FoodDriveViewer, FoodDriveScope("fd2"))))).expect(refusedWith(OtherFoodDrive))
 
-  run platformAdminSeesEveryOrgTest =
-    setup.then(actOk("pat", ViewArea("a4"))).then(actOk("pat", ViewStats(OrgScope("o2"))))
+  run platformAdminSeesEveryFoodDriveTest =
+    setup.then(actOk("pat", ViewArea("a4"))).then(actOk("pat", ViewStats(FoodDriveScope("fd2"))))
 
   // --- Stats by scope (0010 D7)
 
   run viewerSeesStatsAtEveryLevelTest =
     setup
-      .then(actOk("vic", ViewStats(OrgScope("o1"))))
+      .then(actOk("vic", ViewStats(FoodDriveScope("fd1"))))
       .then(actOk("vic", ViewStats(RegionScope("r2"))))
       .then(actOk("vic", ViewStats(AreaScope("a1"))))
       .then(act("vic", ViewArea("a1"))).expect(refusedWith(Forbidden))
 
-  run viewerCannotSeeOtherOrgStatsTest =
+  run viewerCannotSeeOtherFoodDriveStatsTest =
     setup.then(act("vic", ViewStats(AreaScope("a4")))).expect(refusedWith(Forbidden))
 
   run regionCoordSeesOwnRegionStatsTest =
@@ -126,8 +126,8 @@ module access_test {
       .then(actOk("rita", ViewStats(AreaScope("a2"))))
       .then(act("rita", ViewStats(RegionScope("r2")))).expect(refusedWith(Forbidden))
 
-  run regionCoordCannotSeeOrgStatsTest =
-    setup.then(act("rita", ViewStats(OrgScope("o1")))).expect(refusedWith(Forbidden))
+  run regionCoordCannotSeeFoodDriveStatsTest =
+    setup.then(act("rita", ViewStats(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
 
   run areaCoordSeesOwnAreaStatsTest =
     setup
@@ -138,15 +138,15 @@ module access_test {
     setup.then(act("ann", ViewStats(RegionScope("r1")))).expect(refusedWith(Forbidden))
 
   run staffSeeNoStatsTest =
-    setup.then(act("sam", ViewStats(OrgScope("o1")))).expect(refusedWith(Forbidden))
+    setup.then(act("sam", ViewStats(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
 
   // --- Staff
 
   run inactiveStaffCannotUseCallCentreTest =
     setup
-      .then(actOk("sam", UseCallCentre("o1")))
-      .then(actOk("olive", SetStaffActive(("sam", "o1", false))))
-      .then(act("sam", UseCallCentre("o1"))).expect(refusedWith(Forbidden))
+      .then(actOk("sam", UseCallCentre("fd1")))
+      .then(actOk("olive", SetStaffActive(("sam", "fd1", false))))
+      .then(act("sam", UseCallCentre("fd1"))).expect(refusedWith(Forbidden))
 
   // --- Regions and areas
 
@@ -169,8 +169,8 @@ module access_test {
       .then(actOk("rita", MoveArea(("a1", "r2"))))
       .expect(s.areas.get("a1").region == "r2")
 
-  run areaCannotMoveToOtherOrgTest =
-    setup.then(act("pat", MoveArea(("a1", "r3")))).expect(refusedWith(OtherOrganization))
+  run areaCannotMoveToOtherFoodDriveTest =
+    setup.then(act("pat", MoveArea(("a1", "r3")))).expect(refusedWith(OtherFoodDrive))
 
   // 0010 D6
   run deletingAreaDeletesItsDriversTest =
@@ -280,7 +280,7 @@ module access_test {
       .then(actOk("ann", AddDriver(("dana", "a1"))))
       .then(actOk("pat", AddDriver(("fay", "a4"))))
       .then(confirmOk(0))
-      .then(actOk("olive", EnterOffSeason("o1")))
+      .then(actOk("olive", EnterOffSeason("fd1")))
 
   run offSeasonEndsLinksTest =
     offSeason
@@ -293,7 +293,7 @@ module access_test {
   run oldLinkDeadInOffSeasonTest =
     offSeason.then(driverConfirms(0)).expect(refusedWith(LinkInvalid))
 
-  run offSeasonOnlyForItsOrgTest =
+  run offSeasonOnlyForItsFoodDriveTest =
     offSeason.expect(s.drivers.get("fay").link == Some(1))
 
   run noDriverAddedInOffSeasonTest =
@@ -302,23 +302,23 @@ module access_test {
   run noUseAgainInOffSeasonTest =
     offSeason.then(act("ann", UseAgain("dana"))).expect(refusedWith(InOffSeason))
 
-  run onlyOrgAdminEndsEventTest =
-    setup.then(act("rita", EnterOffSeason("o1"))).expect(refusedWith(Forbidden))
+  run onlyFoodDriveAdminEndsEventTest =
+    setup.then(act("rita", EnterOffSeason("fd1"))).expect(refusedWith(Forbidden))
 
   // An event starts once, from Off-season; starting it again is refused.
   run eventStartsOnlyFromOffSeasonTest =
-    setup.then(act("olive", StartEvent("o1"))).expect(refusedWith(EventAlreadyStarted))
+    setup.then(act("olive", StartEvent("fd1"))).expect(refusedWith(EventAlreadyStarted))
 
   run lastYearDriverDeletedByAreaCoordTest =
     offSeason.then(actOk("ann", DeleteDriver("dana")))
 
-  run nextEvent = offSeason.then(actOk("olive", StartEvent("o1")))
+  run nextEvent = offSeason.then(actOk("olive", StartEvent("fd1")))
 
   run coordinatorsCarryOverTest =
     nextEvent
       .expect(s.assignments.contains(asg("ann", AreaCoordinator, AreaScope("a1"))))
       .expect(s.assignments.contains(asg("rita", RegionCoordinator, RegionScope("r1"))))
-      .expect(s.assignments.contains(asg("sam", Staff, OrgScope("o1"))))
+      .expect(s.assignments.contains(asg("sam", Staff, FoodDriveScope("fd1"))))
       .then(actOk("ann", ViewArea("a1")))
 
   run useAgainIssuesFreshLinkTest =
@@ -333,8 +333,8 @@ module access_test {
   run offSeasonByDateEndsLinksTest =
     setup
       .then(actOk("ann", AddDriver(("dana", "a1"))))
-      .then(offSeasonByDate("o1"))
-      .expect(s.phases.get("o1") == OffSeason and s.drivers.get("dana").link == None)
+      .then(offSeasonByDate("fd1"))
+      .expect(s.phases.get("fd1") == OffSeason and s.drivers.get("dana").link == None)
       .then(driverConfirms(0)).expect(refusedWith(LinkInvalid))
 
   // --- Outcomes (0013 D5, 0014)
@@ -356,26 +356,26 @@ module access_test {
       .then(actOk("rita", DeleteArea("a2")))
       .then(act("rita", ViewArea("a2"))).expect(refusedWith(NotFound))
       .then(act("rita", AddDriver(("eli", "a2")))).expect(refusedWith(NotFound))
-      .then(act("olive", SetStaffActive(("vic", "o1", false)))).expect(refusedWith(NotFound))
+      .then(act("olive", SetStaffActive(("vic", "fd1", false)))).expect(refusedWith(NotFound))
 
   run driverWithoutLinkNotTakingPartTest =
     offSeason
-      .then(actOk("olive", StartEvent("o1")))
+      .then(actOk("olive", StartEvent("fd1")))
       .then(act("ann", ReplaceLink("dana"))).expect(refusedWith(NotTakingPart))
       .then(act("ann", ResendConfirmation("dana"))).expect(refusedWith(NotTakingPart))
 
   run repeatsChangeNothingTest =
     setup
-      .then(act("olive", Assign(asg("vic", OrgViewer, OrgScope("o1"))))).expect(okUnchanged)
-      .then(act("olive", Unassign(asg("vic", OrgAdmin, OrgScope("o1"))))).expect(okUnchanged)
-      .then(act("olive", SetStaffActive(("sam", "o1", true)))).expect(okUnchanged)
+      .then(act("olive", Assign(asg("vic", FoodDriveViewer, FoodDriveScope("fd1"))))).expect(okUnchanged)
+      .then(act("olive", Unassign(asg("vic", FoodDriveAdmin, FoodDriveScope("fd1"))))).expect(okUnchanged)
+      .then(act("olive", SetStaffActive(("sam", "fd1", true)))).expect(okUnchanged)
       .then(act("rita", MoveArea(("a1", "r1")))).expect(okUnchanged)
       .then(actOk("ann", AddDriver(("dana", "a1"))))
       .then(act("ann", UseAgain("dana"))).expect(okUnchanged and s.drivers.get("dana").link == Some(0))
       .then(actOk("ann", SendConfirmations("a1")))
       .then(act("ann", SendConfirmations("a1"))).expect(okUnchanged)
-      .then(actOk("olive", EnterOffSeason("o1")))
-      .then(act("olive", EnterOffSeason("o1"))).expect(refusedWith(NoEventRunning))
+      .then(actOk("olive", EnterOffSeason("fd1")))
+      .then(act("olive", EnterOffSeason("fd1"))).expect(refusedWith(NoEventRunning))
 
   // --- Signing in and secret links
 
@@ -387,8 +387,8 @@ module access_test {
   run removedRoleStopsAtOnceTest =
     setup
       .then(signIn("vic")).expect(lastResult == Ok)
-      .then(actOk("olive", Unassign(asg("vic", OrgViewer, OrgScope("o1")))))
-      .then(act("vic", ViewStats(OrgScope("o1")))).expect(refusedWith(Forbidden))
+      .then(actOk("olive", Unassign(asg("vic", FoodDriveViewer, FoodDriveScope("fd1")))))
+      .then(act("vic", ViewStats(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
       .then(signIn("vic")).expect(lastResult == Refused(NotInvited))
 
   run openLinkTest =

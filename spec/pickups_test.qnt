@@ -12,7 +12,7 @@ module pickups_test {
     LAST_DAY = 6
   ).* from "./pickups"
 
-  // An organization with its first event (Upcoming).
+  // A food drive with its first event (Upcoming).
   action begin = init.then(createEvent(1))
 
   // An inbound call goes to the active staff member with the least outstanding work.

@@ -6,14 +6,14 @@
  *   0002 D1  a save from a stale edit page is rejected (optimistic concurrency)
  *   0002 D2  drivers can only claim or release a pickup while it is ReadyForPickup
  *   0002 D3  staff may record a pickup as finished without a driver (allowed)
- *   0002 D4  calls and texts only create pickups while the organization is Open
- *   0004     the organization owns the phase (Upcoming, Open, Closed, Off-season); events
+ *   0002 D4  calls and texts only create pickups while the food drive is Open
+ *   0004     the food drive owns the phase (Upcoming, Open, Closed, Off-season); events
  *            carry optional dates that always win; Off-season ends the event and purges
  *   0005 D16 a pickup may have a driver but no area only through a confirmed save
  *   0011     staff create pickups by hand in Upcoming (for testing) and Open; purged
  *            pickups are frozen; changed dates must lie in the future
  *
- * Vocabulary: area = Rails "ward", staff = call-centre user. One organization; its events
+ * Vocabulary: area = Rails "ward", staff = call-centre user. One food drive; its events
  * follow one another. Time is counted in whole days (`today`).
  */
 module pickups {
@@ -34,7 +34,7 @@ module pickups {
   const EVENTS: Set[EventId]              // ids available for new events
   const LAST_DAY: Day                     // the simulation's days run from 0 to LAST_DAY
 
-  // 0004 D1: the organization's phase. Upcoming, Open and Closed have a current event;
+  // 0004 D1: the food drive's phase. Upcoming, Open and Closed have a current event;
   // Off-season has none.
   type Phase = Upcoming | Open | Closed | OffSeason
 
@@ -278,7 +278,7 @@ module pickups {
   action update(id: PickupId, p: Pickup, label: str): bool =
     commit({ ...s, pickups: s.pickups.set(id, p) }, ghost, label)
 
-  // --- Organization admin: events, phases, dates, purge (0004)
+  // --- Food drive admin: events, phases, dates, purge (0004)
 
   // The only way out of Off-season: a new event, which starts in Upcoming (D7).
   action createEvent(e: EventId): bool = all {
