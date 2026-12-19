@@ -99,6 +99,11 @@ treats drivers and links), then the `pickups.qnt` changes, then the delivery-gua
 question and `messaging.qnt` (sign-in's emailed code goes through the outbox), then sign-in
 together with the harness that replays Quint traces against the app and Postgres. The
 pickups port needs only the updated `pickups.qnt`; routes (step 5) block nothing.
+Before sign-in (agreed 2026-12-18): Dustin commits a decision record to `main`, then the
+last direct push of `main`, then branch protection on `main` (pull request required, CI
+checks must pass, no force-push or deletion, no required approval) and a pull request
+template. From then on every change goes through a pull request (AGENTS.md, How to work 4).
+Quint in CI comes with the harness.
 Next session: sign-in (step 4) with trace replay and the drift
 checks (0013 D1-D4); how the harness works is in 0013. Settle with Dustin what sign-in
 needs from `access.qnt` and `messaging.qnt`.

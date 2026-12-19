@@ -67,10 +67,21 @@ Drivers' per-area pickup lists are **not** routes.
 2. **Record decisions.** Every real choice gets a short record in `docs/decisions/NNNN-*.md`
    (context, decision, consequences). Don't rewrite accepted records; supersede them.
 3. **Small, reviewable changes.** One concern per commit or PR. Commit only when Dustin asks.
-4. **Gates (once code exists):** build with warnings as errors, unit tests, model-based tests
+4. **Pull requests (from sign-in on, agreed 2026-12-18).** Every change reaches `main` through
+   a pull request, specs and docs included; nobody pushes to `main` directly (branch
+   protection enforces it).
+   - When Dustin asks for a commit, the AI commits on a branch, pushes it and opens a pull
+     request. The AI never merges; Dustin merges, or asks the AI to after his review.
+   - Squash-merge: one pull request, one commit on `main`. Keep pull requests small (split a
+     feature such as sign-in into several).
+   - The description says, under separate headings, what changed in specs, decisions, and
+     the mapping from spec actions to code and the abstraction function (Dustin reviews
+     these closely, 0013 D9), and what else changed (he skims it).
+5. **Gates (once code exists):** build with warnings as errors, unit tests, model-based tests
    replaying Quint traces against the real service and Postgres (how: 0013), Playwright
-   acceptance tests, Twilio contract tests. All must pass before merge.
-5. **Keep `PLAN.md` current.** Update its status, next steps and open questions at the end of
+   acceptance tests, Twilio contract tests, and Quint typecheck, tests and a short
+   simulation of each spec. All must pass before merge.
+6. **Keep `PLAN.md` current.** Update its status, next steps and open questions at the end of
    each working session. Change this file only when a standing instruction changes.
 
 ## Quint
