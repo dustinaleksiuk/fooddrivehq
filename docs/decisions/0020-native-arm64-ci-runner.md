@@ -1,6 +1,6 @@
 # 0020: Build and smoke-test the image on a native arm64 runner
 
-Date: 2026-12-19. Status: proposed.
+Date: 2026-12-19. Status: accepted (2026-12-19).
 
 ## Context
 
