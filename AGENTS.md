@@ -27,8 +27,9 @@ changes), 0003 (phone line messages by phase), 0004 (phases at the organization 
 account layout), 0009 (keeping the demo's data), 0010 (one area per driver record, links
 end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 0012
 (messages delivered at least once), 0013 (testing that the code follows the specs) and 0014
-(outcomes of requests in the access spec) and 0015 ("organization" renamed to "food drive")
-before working. Decisions 0001-0014 say "organization"; it means a food drive. In short:
+(outcomes of requests in the access spec), 0015 ("organization" renamed to "food drive")
+and 0016 (code layout and how modules talk) before working. Decisions 0001-0014 say
+"organization"; it means a food drive. In short:
 
 - **Stack:** C# / ASP.NET Core, server-rendered pages + htmx, PostgreSQL, Docker. Aspire for
   local development only. Mailjet for email, Twilio for calls and SMS. Canada only.
@@ -43,6 +44,10 @@ before working. Decisions 0001-0014 say "organization"; it means a food drive. I
 - **Shape:** one deployable app in modules that follow the specs (Access, Pickups, Routes,
   Messaging), each owning its tables. No state in process memory; outbox and jobs in
   Postgres; audio in S3.
+- **Code (0016):** one project and one Postgres schema per module; modules talk only by a
+  direct call in the same transaction or by an outbox row, never through an event bus; one
+  transaction per spec step; one file per spec action; cross-module joins only on a
+  module's published `<module>_read` views; EF Core, one `DbContext` per module.
 
 ## Glossary
 

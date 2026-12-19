@@ -44,6 +44,13 @@ read, move them to `PLAN-ARCHIVE.md`.
   with nothing changed, `signIn` (invite-only) and `openLink` added, confirmation by token
   only. 61 tests; 10000 traces clean, every witness reached; mutation check in
   `spec/README.md`.
+- Accepted 2026-12-18: 0016 (code layout and how modules talk): no message broker or event
+  bus; modules talk by direct call in one transaction or by an outbox row; one Postgres
+  transaction per spec step; one project and one schema per module; one file per spec
+  action; cross-module joins only on read views a module publishes (`<module>_read`);
+  EF Core with one `DbContext` per module, migration SQL shown in each pull request.
+  Dustin's goal (2026-12-18): review specs, decisions, the harness mapping and migration
+  SQL, and stop reading code once the gates prove themselves on sign-in.
 - Accepted 2026-12-13: 0006 (hosting in two phases: a stoppable t4g.small EC2 demo at
   `demo.citywidefooddrive.org`, then Lightsail; Terraform with state in S3; Aspire for
   local development only; backups from phase 2).
