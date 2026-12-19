@@ -112,7 +112,8 @@ read, move them to `PLAN-ARCHIVE.md`.
   starts the image in the real Compose stack (app, Postgres 16, Caddy) first on the deployed
   `latest` and then upgraded to the new build on the same database, checks `/health` through
   Caddy and that the app logged no errors, and only then pushes the image it tested.
-  About 15-60 s more per run.
+  The smoke test took 19 s in CI. Recorded as 0020 (proposed): the repository must stay
+  public for the free arm64 runner.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
