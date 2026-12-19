@@ -127,14 +127,17 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      In review (2026-12-19): `FoodDriveHQ.SignIn`, schema `signin` with `codes`,
      `code_requests` and `sessions`, settings section `SignIn`, migrated at startup;
      `docs/code-layout.md` written (0016 D9).
-     0018 proposed in the same pull request (2026-12-19): migrations move to a `--migrate`
-     deploy step with a migration user and a non-owner app user, before the Access module's
-     first per-food-drive tables (row-level security, 0001). Until then the app migrates at
-     startup.
+     0018 proposed in the same pull request (2026-12-19); carried out in step 6. Until then
+     the app migrates at startup.
   3. Code sign-in actions (one file per spec action) plus trace replay with full-state comparison.
   4. Web edge: forms, cookie, "me" page, platform admins from configuration, Mailpit,
      Playwright acceptance test.
   5. Demo: Mailjet settings in Parameter Store, checked on the demo.
+  6. Migrations as a deploy step and two database users (0018), before the next slice
+     (creating food drives, invites and roles, 0017 D11), which brings the first
+     per-food-drive tables: a `--migrate` flag; a migration user and an app user in Compose,
+     Terraform and Aspire; and a test that fails if the app user owns anything, is a
+     superuser or can change the schema.
 Later, side pieces that could run beside the chain: Playwright groundwork (from 4) and
 Mailjet in Parameter Store (from 5).
 

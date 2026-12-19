@@ -24,6 +24,8 @@ builder.Services.AddSignInModule(builder.Configuration);
 var app = builder.Build();
 
 // Each module brings its own schema up to date before the app serves requests.
+// Temporary (0018): migrations move to a `--migrate` deploy step under their own database
+// user before the first per-food-drive tables (PLAN.md, sign-in chain step 6).
 await app.Services.MigrateSignInDatabaseAsync().ConfigureAwait(false);
 
 app.MapDefaultEndpoints();
