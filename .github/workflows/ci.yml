@@ -40,6 +40,14 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The trace replay (0013) generates its traces with Quint; same version as the Specs job.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install Quint
+        run: npm install --global @informalsystems/quint@0.35.0
+
       - name: Restore
         run: dotnet restore
 
@@ -47,6 +55,7 @@ jobs:
         run: dotnet build --no-restore -c Release
 
       # Starts Postgres in Docker through the Aspire AppHost; the runner has Docker.
+      # Includes the sign-in trace replay: a fixed seed and a new random one each run.
       - name: Test
         run: dotnet test --no-build -c Release
 

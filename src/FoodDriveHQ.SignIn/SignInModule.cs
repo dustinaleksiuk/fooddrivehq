@@ -1,8 +1,10 @@
 using System.Data.Common;
 using FoodDriveHQ.SignIn.Data;
+using FoodDriveHQ.SignIn.Operations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
@@ -13,9 +15,11 @@ namespace FoodDriveHQ.SignIn;
 public static class SignInModule
 {
     /// <summary>
-    /// Registers the module's settings and its <c>DbContext</c>. The context uses the request's
-    /// shared <see cref="NpgsqlConnection"/>, which the app registers as a scoped service, so
-    /// every module writes in the same connection and transaction (0016 D3, D8).
+    /// Registers the module's settings, its <c>DbContext</c> and its operations (one per spec
+    /// action, 0016 D6). The context uses the request's shared <see cref="NpgsqlConnection"/>,
+    /// which the app registers as a scoped service, so every module writes in the same
+    /// connection and transaction (0016 D3, D8). The app must also register
+    /// <see cref="IInvitedEmails"/> and <see cref="ISignInCodeOutbox"/>.
     /// </summary>
     public static IServiceCollection AddSignInModule(this IServiceCollection services, IConfiguration configuration)
     {
@@ -28,6 +32,26 @@ public static class SignInModule
 
         services.AddDbContext<SignInDbContext>((provider, options) =>
             Configure(options, provider.GetRequiredService<NpgsqlConnection>()));
+
+        // The app reads time only through TimeProvider, so the trace replay can set it (0013 D4).
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<ICodeGenerator, RandomCodeGenerator>();
+
+        // Registered by hand: the operations' constructors are internal (0016 D6: no scanning).
+        services.AddScoped(p => new RequestCode(
+            p.GetRequiredService<SignInDbContext>(), p.GetRequiredService<IInvitedEmails>(),
+            p.GetRequiredService<ISignInCodeOutbox>(), p.GetRequiredService<ICodeGenerator>(),
+            p.GetRequiredService<TimeProvider>(), Options(p)));
+        services.AddScoped(p => new EnterCode(
+            p.GetRequiredService<SignInDbContext>(), p.GetRequiredService<IInvitedEmails>(),
+            p.GetRequiredService<TimeProvider>(), Options(p)));
+        services.AddScoped(p => new ProviderSignIn(
+            p.GetRequiredService<SignInDbContext>(), p.GetRequiredService<IInvitedEmails>(),
+            p.GetRequiredService<TimeProvider>()));
+        services.AddScoped(p => new UseSession(
+            p.GetRequiredService<SignInDbContext>(), p.GetRequiredService<TimeProvider>(), Options(p)));
+        services.AddScoped(p => new SignOut(
+            p.GetRequiredService<SignInDbContext>(), p.GetRequiredService<TimeProvider>()));
 
         return services;
     }
@@ -45,6 +69,9 @@ public static class SignInModule
             await db.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    private static SignInOptions Options(IServiceProvider provider) =>
+        provider.GetRequiredService<IOptions<SignInOptions>>().Value;
 
     internal static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, DbConnection connection) =>
         options.UseNpgsql(connection, Npgsql);
