@@ -1,7 +1,8 @@
 # FoodDriveHQ web app image (decision 0006). Multi-arch: CI builds linux/arm64 for the t4g EC2 demo.
 #
 # The SDK stage runs on the build machine's own platform and cross-publishes for the target,
-# so an arm64 build on an amd64 CI runner does not run the .NET SDK under emulation.
+# so an arm64 build on an amd64 machine does not run the .NET SDK under emulation. (CI builds
+# on a native arm64 runner, so it can also run the image in its smoke test.)
 # Works with BuildKit (sets BUILDPLATFORM/TARGETARCH) and with the legacy builder (both empty).
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build

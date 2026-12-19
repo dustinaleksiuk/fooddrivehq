@@ -106,6 +106,13 @@ read, move them to `PLAN-ARCHIVE.md`.
   `sudo` doesn't work through Claude Code's `!` prefix (no terminal for the password), so
   Dustin runs `sudo` commands in his own terminal. `aws sso login` must keep running until
   the browser redirects back to it. Dustin is in the docker group (works since his reboot).
+- 2026-12-19: first deploy since 2026-12-15, after `terraform plan` showed no drift: the demo
+  runs `7fa1a12` (.NET 11) and created the `signin` schema at startup. Same day, a smoke test
+  in CI (`.github/scripts/smoke-test.sh`): the Image job builds on a native arm64 runner,
+  starts the image in the real Compose stack (app, Postgres 16, Caddy) first on the deployed
+  `latest` and then upgraded to the new build on the same database, checks `/health` through
+  Caddy and that the app logged no errors, and only then pushes the image it tested.
+  About 15-60 s more per run.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
