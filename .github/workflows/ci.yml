@@ -1,8 +1,9 @@
 # CI for Food Drive HQ (PLAN.md step 2c, decision 0006).
 #
-# Pull requests: build, test and build the image, but never push it.
+# Pull requests: build, test, build the image and smoke-test it, but never push it.
 # Pushes to main (and manual runs on main): the same, then push the image to GHCR,
-# tagged `latest` and `sha-<short commit>`. The image is pushed only if build and test pass.
+# tagged `latest` and `sha-<short commit>`. The image is pushed only if build, test and the
+# smoke test pass, and the image pushed is the one that was tested.
 # The image is linux/arm64 only, for the t4g EC2 demo. Phase 2 (Lightsail) settles its own architecture.
 # Then, if the demo server is running, it pulls the new image (job update-demo).
 
@@ -73,7 +74,8 @@ jobs:
   image:
     name: Image
     needs: build-test
-    runs-on: ubuntu-latest
+    # Native arm64, so the smoke test runs the demo's own image at full speed (no emulation).
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     permissions:
       contents: read
@@ -105,16 +107,32 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
 
-      - name: Build, and push on main
+      # Build into the runner's Docker, where the smoke test runs it. Pushed below, unchanged.
+      - name: Build
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
-          push: ${{ env.PUSH == 'true' }}
-          tags: ${{ steps.meta.outputs.tags }}
+          load: true
+          tags: |
+            fooddrivehq-smoke:candidate
+            ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The real deploy stack (deploy/compose.yaml: app, Postgres 16, Caddy). Starts on the
+      # deployed image (`latest`), then upgrades the same database to this build, so its
+      # migrations run against last version's schema.
+      - name: Smoke test
+        run: .github/scripts/smoke-test.sh fooddrivehq-smoke:candidate ${{ env.IMAGE }}:latest
+
+      - name: Push
+        if: env.PUSH == 'true'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          for tag in $TAGS; do docker push "$tag"; done
 
   # After a new image is pushed: if the demo is running, pull it and restart. A stopped demo
   # pulls the latest image when it next starts.
