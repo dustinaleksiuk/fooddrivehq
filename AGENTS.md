@@ -104,20 +104,12 @@ Installed: Quint 0.35.0 (`quint` on PATH via nvm). The `quint-modeling`, `quint-
 `quint-verification` skills are available in Claude Code.
 
 ```bash
-cd spec
-quint typecheck pickups.qnt
-quint test pickups_test.qnt --main=pickups_test
-quint run pickups.qnt --main=pickups_small --max-samples=5000 --max-steps=40 \
-  --invariants validationsHold driverOnlyOnActionablePickups driverMatchesArea awaitingHasNoArea \
-               noLostUpdates createdOnlyWhenAllowed phaseMatchesEvent datesInOrder datesAlwaysWin \
-               endedEventsPurged noPurgeWhileRunning purgedStayFrozen noAreaOnlyConfirmed \
-  --witnesses wCall wText wStaffCreate wStaffCreateUpcoming wSave wDelete wClaim wUnclaim wComplete \
-              wPickedUp wWillNot wIgnored wAssignedToStaff wNoAreaConfirmed wCreateEvent wSecondEvent \
-              wSetPhase wSetDates wOpenByDate wClosedByDate wOffSeasonByDate wOffSeasonByHand \
-              wPurgeByHand wReopenedAfterPurge
+spec/check.sh             # every spec: typecheck, tests, simulation, witnesses
+spec/check.sh pickups     # one spec
 ```
 
-The commands for `access.qnt` are in `spec/README.md`.
+`spec/check.sh` holds every spec's invariant and witness lists; CI runs it on every pull
+request. Details in `spec/README.md`.
 
 Conventions used in these specs:
 - Use `quint run` (random simulation) while modelling. Use `quint verify` only when Dustin asks.

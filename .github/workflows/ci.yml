@@ -49,6 +49,26 @@ jobs:
       - name: Test
         run: dotnet test --no-build -c Release
 
+  # Typecheck, scenario tests and a simulation of every spec (spec/check.sh). Runs beside
+  # build-test; it fails on an invariant violation or a witness never observed.
+  specs:
+    name: Specs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Same version as on Dustin's machine (AGENTS.md).
+      - name: Install Quint
+        run: npm install --global @informalsystems/quint@0.35.0
+
+      - name: Check specs
+        run: spec/check.sh
+
   image:
     name: Image
     needs: build-test

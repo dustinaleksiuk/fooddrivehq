@@ -118,11 +118,18 @@ Since 2026-12-18 every change goes through a pull request (AGENTS.md, How to wor
 Branch protection on `main`: a pull request is required with no approval, "Build and test"
 and "Image" must pass, and the branch must be up to date with `main`. It applies to admins
 too; no force-push or deletion; linear history. The repo allows squash-merge only and
-deletes merged branches. The pull request template (headings per AGENTS.md How to work 4)
-goes into the first sign-in pull request; Quint in CI comes with the harness.
-Next session: build the first sign-in slice
-(0017 D11) with trace replay and the drift checks (0013 D1-D4) against `signin.qnt`, split
-into several small pull requests.
+deletes merged branches.
+Now: the first sign-in slice (0017 D11) with trace replay and the drift checks (0013 D1-D4)
+against `signin.qnt`, as a chain of pull requests, one after another (Dustin 2026-12-18):
+  1. Harness groundwork: tests get a throwaway Postgres (`--Postgres:Throwaway=true`), the
+     pull request template, and `spec/check.sh` run by a "Specs" job in CI. In review.
+  2. Sign-in module skeleton: project, schema, `DbContext`, first migration; limits as settings.
+  3. Code sign-in actions (one file per spec action) plus trace replay with full-state comparison.
+  4. Web edge: forms, cookie, "me" page, platform admins from configuration, Mailpit,
+     Playwright acceptance test.
+  5. Demo: Mailjet settings in Parameter Store, checked on the demo.
+Later, side pieces that could run beside the chain: Playwright groundwork (from 4) and
+Mailjet in Parameter Store (from 5).
 
 1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). ~~The phase model (0004) and the
    `pickups.qnt` changes.~~ Done 2026-12-17 (0011).
@@ -222,8 +229,6 @@ into several small pull requests.
 - `pickups.qnt` simulation takes about 6 minutes for 5000 traces (the save form's many
   random choices). Fine for now; trim if it gets in the way.
 
-- Tests share the local Postgres data volume with development. Give tests their own
-  (throwaway) database before any test writes data. Part of 0013 D8.
 - Image version tags. CI (step 2c) tags images `latest` and `sha-<short commit>` only.
   Once there are releases, add version tags (e.g. `v1.2.3` from a git tag), and decide
   whether the server should pin a version instead of following `latest`. Do this before
