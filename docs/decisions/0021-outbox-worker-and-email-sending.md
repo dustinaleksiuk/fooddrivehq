@@ -15,8 +15,9 @@ retry that waits too long is as bad as none.
 ## Decision
 
 - **D1: The worker is a background task in the app's own process,** not a separate service,
-  process or container. A request only writes its message to the outbox, in its own
-  transaction, and answers at once; it never waits for the email. The worker starts with the
+  process or container. A request only writes its message to the outbox, in the same
+  transaction as its other changes (0016 D2), and answers at once; it never waits for the
+  email. The worker starts with the
   app, runs apart from web requests (a slow or broken mail server never slows a page), and
   polls the outbox every 5 seconds. Each round it takes back leases that have run out, marks
   expired messages, then claims, sends and records messages one at a time until none is
