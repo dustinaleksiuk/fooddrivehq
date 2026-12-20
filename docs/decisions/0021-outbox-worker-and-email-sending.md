@@ -1,6 +1,6 @@
 # 0021: How the outbox worker runs and sends email
 
-Date: 2026-12-20. Status: proposed.
+Date: 2026-12-20. Status: accepted (2026-12-20).
 Fills in what 0012 and `spec/messaging.qnt` leave to the implementation: where the worker
 runs, its timing, and how email leaves the app (sign-in chain step 4a).
 
@@ -14,10 +14,15 @@ retry that waits too long is as bad as none.
 
 ## Decision
 
-- **D1: The worker runs inside the app,** as a background service, not as a separate
-  process or container. It polls the outbox every 5 seconds. Each round it takes back leases
-  that have run out, marks expired messages, then claims, sends and records messages one at a
-  time until none is ready. Several app instances can each run one; leases keep them apart.
+- **D1: The worker is a background task in the app's own process,** not a separate service,
+  process or container. A request only writes its message to the outbox, in its own
+  transaction, and answers at once; it never waits for the email. The worker starts with the
+  app, runs apart from web requests (a slow or broken mail server never slows a page), and
+  polls the outbox every 5 seconds. Each round it takes back leases that have run out, marks
+  expired messages, then claims, sends and records messages one at a time until none is
+  ready. No second copy of the app is run to send. When two copies do run (during a deploy,
+  or if production ever needs two servers), each has its own worker, and leases keep them
+  apart.
   With no SMTP host set, it logs a warning and sends nothing (the demo, until step 5).
 - **D2: Timing defaults,** all settings in the `Messaging` section:
   - 5 attempts (spec `MAX_ATTEMPTS`).
@@ -34,10 +39,15 @@ retry that waits too long is as bad as none.
   every other refusal, a timeout or a dropped connection is transient. A refusal of our
   sender address or our login counts as transient because the fault is in our setup, so
   those messages run out of attempts and show as failed.
-  For the demo (step 5), Mailjet accepts SMTP with the API key and secret as user name and
-  password, so the same sender works with settings only. Its HTTP Send API would give a
-  clearer answer than SMTP's, at the cost of a second sender. Proposed: SMTP, unless Dustin
-  prefers the API.
+  On the demo and in production (step 5), the same sender talks to Mailjet's SMTP relay on
+  port 587, with the API key and secret as user name and password: settings only, no second
+  sender. So the code that delivers to Mailpit in every test run is the code that delivers to
+  Mailjet, and another provider would also be a change of settings.
+  Mailjet's HTTP Send API was not chosen. Its answer at send time is mostly format checks and a
+  message ID; real failures (no such mailbox) come back later as bounces either way, and both
+  leave the same doubt after a timeout, which 0012 already handles. It would mean a second
+  sender that no test exercises. If bounce tracking is wanted later (0012 leaves status
+  callbacks for later), the API's message IDs and event webhooks can be added then.
 - **D4: A claimed message that expires before it is sent** isn't marked expired by its
   worker. The worker drops it, as the spec's `send` is disabled; the lease runs out and
   `expireLease` returns it to pending (or failed, after its last attempt); then
@@ -52,6 +62,15 @@ retry that waits too long is as bad as none.
   delays, a provider that never answers.
 - Every message stays in `messaging.messages` with its body, including sign-in codes, which
   are useless after 10 minutes. How long to keep sent messages is still open (PLAN.md).
+- Latency: a message leaves within about 5 seconds of its request. If the app restarts in the
+  middle of a send, that message waits for its lease to run out (5 minutes) and is retried, so
+  a sign-in code can rarely arrive with about half its life left; the person can ask for a
+  new one. If 5 seconds is ever too slow, Postgres `LISTEN`/`NOTIFY` can wake the worker when a
+  message is written.
+- The retry timing suits messages that expire, like the sign-in code: the worker gives up
+  after about 10 minutes. Invites and driver confirmation emails don't expire, and an hour's
+  Mailjet outage would fail them. Revisit when invites are built: longer waits between retries
+  for messages with no expiry, under the same 0012 rules.
 - D4 means an expired message can end as failed if its last attempt was the one in flight. If
   that matters to people reading the outbox, the spec could let a worker mark a claimed message
   expired; small change, not needed now.

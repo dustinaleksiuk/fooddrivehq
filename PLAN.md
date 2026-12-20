@@ -121,9 +121,12 @@ read, move them to `PLAN-ARCHIVE.md`.
   `messaging`, table `messages`, sequence `lease_tokens`; one operation per `messaging.qnt`
   action; an outbox worker inside the app; email over SMTP with MailKit), Mailpit in the
   AppHost, and sign-in's code email wired to the outbox (`Web/SignInCodeOutbox.cs`). Replay of
-  `messaging.qnt` traces from `quint run --mbt` (no spec change). A mutation check by hand
-  (bugs put in one at a time) is in the pull request. 0021 proposed (worker, timing defaults,
-  SMTP; Mailjet over SMTP for step 5 unless Dustin prefers its API). Without an SMTP host
+  `messaging.qnt` traces from `quint run --mbt` (no spec change). After each step the replay also
+  tries the steps the spec forbids (probes); mutation check by hand 12 of 13 caught (the 13th
+  can't happen). 0021 accepted 2026-12-20: the worker is a background task in the app's
+  process; 5 attempts, retries after 1-4 minutes, 5-minute leases, 30 s timeout; Mailjet over
+  SMTP in step 5, not its HTTP API. When invites are built, revisit retry timing for messages
+  with no expiry (0021). Without an SMTP host
   (the demo until step 5) the worker logs a warning and sends nothing.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
@@ -160,11 +163,13 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
   4. Split in two (Dustin 2026-12-20):
      a. ~~Messaging module: outbox table, a worker with leases, an email sender (SMTP to
         Mailpit locally), replay of `messaging.qnt` traces; sign-in's code email wired to it.~~
-        In a pull request (2026-12-20), with 0021 proposed.
+        In a pull request (#11, 2026-12-20), with 0021 accepted.
      b. Web edge: forms, cookie, "me" page (your email, and "platform admin" when
         configuration says so; roles come with Access), platform admins from configuration,
         Mailpit, Playwright acceptance test.
-  5. Demo: Mailjet settings in Parameter Store, checked on the demo. The domain's Mailjet
+  5. Demo: Mailjet settings in Parameter Store, checked on the demo. Over SMTP (0021 D3):
+     `Messaging__Smtp__Host=in-v3.mailjet.com`, port 587, StartTls, API key and secret as
+     user name and password. The domain's Mailjet
      records (ownership TXT, SPF, DKIM) are in `infra/account`, applied 2026-12-20; still to
      do: Dustin puts the Mailjet API key and secret into Parameter Store.
   6. Migrations as a deploy step and two database users (0018), before the next slice
@@ -263,8 +268,6 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- 0021 (proposed 2026-12-20): the outbox worker's timing defaults, and Mailjet over SMTP
-  (same sender, settings only) or its HTTP Send API for step 5.
 - Outbox retention (raised 2026-12-20): every message stays in `messaging.messages` with
   its body, sign-in codes included. Delete or blank sent, failed and expired messages after
   some days? Donor texts (routes, later) would make this a personal-data question (0004 D8).
