@@ -261,10 +261,12 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
 
 ## Small follow-ups
 
-- The sign-in replay's random traces rarely reach a time limit's exact edge (the small
-  instance's `TICKS` are 1, 9, 10, 50 and 129600 minutes). Adding a tick that lands on the edges
-  (for example 60) to `signin_small` would let the replay catch those off-by-ones too. A
-  spec change, so Dustin's call; the edge tests cover them meanwhile.
+- The sign-in replay rarely reaches the request window's exact edge: three requests from
+  one email within the hour, then one more exactly 60 minutes after the oldest. Measured
+  2026-12-20 with a witness for that case: 0.59% of traces, and adding a 60-minute tick to
+  `signin_small` raised it only to 0.75%, so that idea was dropped. Each run's 100 random
+  traces reach it about half the time, so CI's fresh seeds catch an off-by-one there
+  eventually, and the edge test in `SignInOperationsTests` catches it every time.
 - `pickups.qnt` simulation takes about 6 minutes for 5000 traces (the save form's many
   random choices). Fine for now; trim if it gets in the way.
 
