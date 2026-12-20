@@ -5,8 +5,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\FoodDriveHQ.Messaging\FoodDriveHQ.Messaging.csproj" />
     <ProjectReference Include="..\FoodDriveHQ.ServiceDefaults\FoodDriveHQ.ServiceDefaults.csproj" />
     <ProjectReference Include="..\FoodDriveHQ.SignIn\FoodDriveHQ.SignIn.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FoodDriveHQ.Tests" />
   </ItemGroup>
 
 </Project>

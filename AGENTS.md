@@ -30,7 +30,8 @@ end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 
 (outcomes of requests in the access spec), 0015 ("organization" renamed to "food drive"),
 0016 (code layout and how modules talk), 0017 (how people sign in), 0018 (migrations as
 a deploy step, under their own database user), 0019 (.NET 11) and 0020 (building and
-smoke-testing the image on a native arm64 runner) before working.
+smoke-testing the image on a native arm64 runner) and 0021 (how the outbox worker runs and
+sends email) before working.
 Decisions 0001-0014 say "organization"; it means a food drive. In short:
 
 - **Stack:** C# / ASP.NET Core on .NET 11 (0019; .NET 12 LTS after the September 2027

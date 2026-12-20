@@ -1,3 +1,4 @@
+using FoodDriveHQ.Messaging;
 using FoodDriveHQ.SignIn;
 using FoodDriveHQ.Web;
 using Npgsql;
@@ -22,7 +23,11 @@ builder.Services.AddScoped(provider => provider.GetRequiredService<NpgsqlDataSou
 
 builder.Services.AddSignInModule(builder.Configuration);
 builder.Services.AddSingleton<IInvitedEmails, NobodyInvitedYet>();
-builder.Services.AddSingleton<ISignInCodeOutbox, NoCodeEmailsYet>();
+builder.Services.AddScoped<ISignInCodeOutbox, SignInCodeOutbox>();
+
+// The outbox, and its worker sending email (Mailpit locally; Messaging:Smtp settings).
+builder.Services.AddMessagingModule(builder.Configuration);
+builder.Services.AddMessagingWorker();
 
 var app = builder.Build();
 
@@ -30,6 +35,7 @@ var app = builder.Build();
 // Temporary (0018): migrations move to a `--migrate` deploy step under their own database
 // user before the first per-food-drive tables (PLAN.md, sign-in chain step 6).
 await app.Services.MigrateSignInDatabaseAsync().ConfigureAwait(false);
+await app.Services.MigrateMessagingDatabaseAsync().ConfigureAwait(false);
 
 app.MapDefaultEndpoints();
 

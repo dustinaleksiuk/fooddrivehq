@@ -13,7 +13,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\FoodDriveHQ.AppHost\FoodDriveHQ.AppHost.csproj" />
+    <ProjectReference Include="..\..\src\FoodDriveHQ.Messaging\FoodDriveHQ.Messaging.csproj" />
     <ProjectReference Include="..\..\src\FoodDriveHQ.SignIn\FoodDriveHQ.SignIn.csproj" />
+    <ProjectReference Include="..\..\src\FoodDriveHQ.Web\FoodDriveHQ.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
