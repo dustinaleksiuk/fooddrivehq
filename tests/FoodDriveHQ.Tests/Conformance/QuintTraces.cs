@@ -16,12 +16,15 @@ internal static class QuintTraces
 {
     public static string RepoRoot { get; } = FindRepoRoot();
 
-    public static string Command(string spec, string main, int traces, int steps, long seed) =>
+    public static string Command(string spec, string main, int traces, int steps, long seed, bool mbt = false) =>
         $"quint run spec/{spec} --main={main} --max-samples={traces} --n-traces={traces} " +
-        $"--max-steps={steps} --seed={seed} --out-itf=trace{{seq}}.itf.json";
+        $"--max-steps={steps} --seed={seed}{(mbt ? " --mbt" : "")} --out-itf=trace{{seq}}.itf.json";
 
+    /// <param name="mbt">Adds <c>--mbt</c>: each state also records the action taken
+    /// (<c>mbt::actionTaken</c>) and its <c>nondet</c> choices (<c>mbt::nondetPicks</c>), for a
+    /// spec that doesn't record its own calls (0013 D1).</param>
     public static async Task<List<QuintTrace>> GenerateAsync(
-        string spec, string main, int traces, int steps, long seed, CancellationToken cancellationToken)
+        string spec, string main, int traces, int steps, long seed, CancellationToken cancellationToken, bool mbt = false)
     {
         var dir = Directory.CreateTempSubdirectory("quint-traces-");
         try
@@ -41,6 +44,11 @@ internal static class QuintTraces
             })
             {
                 start.ArgumentList.Add(arg);
+            }
+
+            if (mbt)
+            {
+                start.ArgumentList.Add("--mbt");
             }
 
             Process process;

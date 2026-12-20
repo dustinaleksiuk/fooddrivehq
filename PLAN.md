@@ -117,6 +117,14 @@ read, move them to `PLAN-ARCHIVE.md`.
   Its first run on `main` (#7) pushed the old image back as `latest`: the smoke test's pull of
   the deployed `latest` overwrote the local tag on the new build. Fixed in the next pull
   request (the build gets only a local tag; the push step tags it and checks its commit).
+- 2026-12-20: sign-in chain step 4a in a pull request: `FoodDriveHQ.Messaging` (schema
+  `messaging`, table `messages`, sequence `lease_tokens`; one operation per `messaging.qnt`
+  action; an outbox worker inside the app; email over SMTP with MailKit), Mailpit in the
+  AppHost, and sign-in's code email wired to the outbox (`Web/SignInCodeOutbox.cs`). Replay of
+  `messaging.qnt` traces from `quint run --mbt` (no spec change). A mutation check by hand
+  (bugs put in one at a time) is in the pull request. 0021 proposed (worker, timing defaults,
+  SMTP; Mailjet over SMTP for step 5 unless Dustin prefers its API). Without an SMTP host
+  (the demo until step 5) the worker logs a warning and sends nothing.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
@@ -150,8 +158,9 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      one at a time) caught 12 in the replay; the 13th, an off-by-one at the request window's
      edge, is caught by an edge test. Not yet: the invariants as SQL checks (0013 D6).
   4. Split in two (Dustin 2026-12-20):
-     a. Messaging module: outbox table, a worker with leases, an email sender (SMTP to
-        Mailpit locally), replay of `messaging.qnt` traces; sign-in's code email wired to it.
+     a. ~~Messaging module: outbox table, a worker with leases, an email sender (SMTP to
+        Mailpit locally), replay of `messaging.qnt` traces; sign-in's code email wired to it.~~
+        In a pull request (2026-12-20), with 0021 proposed.
      b. Web edge: forms, cookie, "me" page (your email, and "platform admin" when
         configuration says so; roles come with Access), platform admins from configuration,
         Mailpit, Playwright acceptance test.
@@ -254,6 +263,11 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
 
 ## Open questions (ask Dustin; don't decide alone)
 
+- 0021 (proposed 2026-12-20): the outbox worker's timing defaults, and Mailjet over SMTP
+  (same sender, settings only) or its HTTP Send API for step 5.
+- Outbox retention (raised 2026-12-20): every message stays in `messaging.messages` with
+  its body, sign-in codes included. Delete or blank sent, failed and expired messages after
+  some days? Donor texts (routes, later) would make this a personal-data question (0004 D8).
 
 - Logging (raised 2026-12-16): where should the app's logs go? Locally Aspire's dashboard
   shows them; on the demo and in production they need a home (container logs, CloudWatch,

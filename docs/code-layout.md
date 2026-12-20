@@ -10,12 +10,17 @@ module.
 |---|---|
 | `src/FoodDriveHQ.Web` | The app: startup, pages, htmx endpoints, webhooks. Calls modules' public APIs only. |
 | `src/FoodDriveHQ.SignIn` | The sign-in module (`spec/signin.qnt`, 0017). |
+| `src/FoodDriveHQ.Messaging` | The outbox, its worker and the email sender (`spec/messaging.qnt`, 0012, 0021). |
 | `src/FoodDriveHQ.ServiceDefaults` | Health checks, telemetry, the container health probe. |
 | `src/FoodDriveHQ.AppHost` | Aspire, local development only (0006). |
 | `tests/FoodDriveHQ.Tests` | All tests. Sees modules' internals (`InternalsVisibleTo`). |
 
 Later modules follow the same pattern: `FoodDriveHQ.Access`, `FoodDriveHQ.Pickups`,
-`FoodDriveHQ.Messaging`, `FoodDriveHQ.Routes`.
+`FoodDriveHQ.Routes`.
+
+Where two modules meet, the app wires them: sign-in declares `ISignInCodeOutbox`, and
+`FoodDriveHQ.Web/SignInCodeOutbox.cs` implements it by calling Messaging's `RequestMessage`,
+so neither module references the other.
 
 ## Inside a module
 
@@ -45,8 +50,16 @@ src/FoodDriveHQ.SignIn/
 - Constructors are `internal`; `AddSignInModule` registers each operation by hand.
 - Time comes only from `TimeProvider`. What another module owns (who is invited, the
   outbox) is an interface the module declares and the app supplies, called inside the same
-  transaction (0016 D2).
-
+  transaction (0016 D2). An operation another module calls that way (Messaging's
+  `RequestMessage`) joins the caller's transaction instead of starting its own.
+- Background work (Messaging's outbox worker) is a hosted service the module registers with
+  its own `Add...Worker` method, so tests can wire the module without it. Each step it runs
+  is an operation, in its own scope and transaction.
+- A step the spec lets happen to any item (claim message m, take back m's lease) has an
+  internal overload for one id, which the replay drives; the worker calls the version that
+  picks the item (oldest ready, leases that ran out). Both share their query.
+- Operations that only the module itself runs are `internal`: Messaging's worker steps
+  (claim, send, record, ...) are called by its worker and the tests, never by the app.
 - Everything is `internal` unless another project needs it. The public API is what the app's
   startup and other modules call.
 - Settings live in a configuration section named after the module (`SignIn`). Their
@@ -89,11 +102,24 @@ tests/FoodDriveHQ.Tests/
   Conformance/           any spec: the ITF reader, `quint run` from the tests
   SignIn/Replay/         sign-in's driver, abstraction function, state and replay test
   SignIn/SignInTestServices.cs   the module wired with fakes (time, invitations, outbox, digits)
+  Messaging/Replay/      the same for messaging.qnt
+  Messaging/MessagingTestServices.cs   the module wired with a fake provider and clock
+  TestSupport.cs         the manual clock, a database per test class
+  Mailpit.cs             reads the emails Mailpit caught
 ```
 
 - `SignInDriver` maps each spec call to one operation; `SignInAbstraction` reads the tables
   with plain SQL (not through EF Core) into the spec's state; the test compares that with the
   trace's state after every step. These two files are what Dustin reviews (0013 D9).
+- A spec that records its calls (`lastCall` in `signin.qnt`) is replayed from them. One that
+  records only the action's name (`messaging.qnt`) is generated with `quint run --mbt`, which
+  adds each step's action and `nondet` choices (`mbt::actionTaken`, `mbt::nondetPicks`).
+- A spec whose steps have guards (system steps such as messaging's claim and send, as
+  opposed to outside requests, which always happen and record a refusal, 0013 D5) also gets
+  probes: after each step, the driver tries each step the spec doesn't allow in that state,
+  and the app must refuse it. Replaying only the steps a trace takes can't catch a missing
+  guard; a mutation check found six that survived without the probes. The probes' guards are
+  written in the harness from the spec, like the abstraction function, and reviewed with it.
 - The spec instance's constants are read from the `.qnt` file, so settings can't drift.
 - Each run replays a fixed seed and a new random one. A failure prints the step, the call,
   each field that differs, and the `quint run` command that regenerates the traces.

@@ -6,14 +6,6 @@ using Npgsql;
 
 namespace FoodDriveHQ.Tests.SignIn;
 
-/// <summary>A clock the test moves by hand. The module reads time only through <see cref="TimeProvider"/> (0013 D4).</summary>
-internal sealed class ManualTime(DateTimeOffset start) : TimeProvider
-{
-    public DateTimeOffset Now { get; set; } = start;
-
-    public override DateTimeOffset GetUtcNow() => Now;
-}
-
 /// <summary>Who is invited, set by the test: Access's answer, which the spec models as <c>invited</c>.</summary>
 internal sealed class FakeInvitedEmails : IInvitedEmails
 {
@@ -80,20 +72,9 @@ internal sealed class SignInTestServices : IAsyncDisposable
     public static async Task<SignInTestServices> CreateAsync(
         string serverConnectionString, string name, IDictionary<string, string?> settings, CancellationToken cancellationToken)
     {
-        await using (var admin = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(serverConnectionString) { Pooling = false }.ConnectionString))
-        {
-            await admin.OpenAsync(cancellationToken);
-            await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS {name} WITH (FORCE)", admin);
-            await drop.ExecuteNonQueryAsync(cancellationToken);
-            await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
-            await create.ExecuteNonQueryAsync(cancellationToken);
-        }
-
-        var connectionString = new NpgsqlConnectionStringBuilder(serverConnectionString) { Database = name }.ConnectionString;
-
-        // Unpooled, so no idle connection outlives a later DROP DATABASE ... WITH (FORCE).
-        var migrationConnection = new NpgsqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
-        await using (var db = new SignInDbContext(SignInModule.Configure(new DbContextOptionsBuilder<SignInDbContext>(), migrationConnection).Options))
+        var connectionString = await TestDatabases.RecreateAsync(serverConnectionString, name, cancellationToken);
+        await using (var db = new SignInDbContext(SignInModule.Configure(
+            new DbContextOptionsBuilder<SignInDbContext>(), TestDatabases.Unpooled(connectionString)).Options))
         {
             await db.Database.MigrateAsync(cancellationToken);
         }

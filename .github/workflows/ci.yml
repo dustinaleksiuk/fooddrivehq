@@ -55,7 +55,8 @@ jobs:
         run: dotnet build --no-restore -c Release
 
       # Starts Postgres in Docker through the Aspire AppHost; the runner has Docker.
-      # Includes the sign-in trace replay: a fixed seed and a new random one each run.
+      # Includes the sign-in and messaging trace replays: a fixed seed and a new random one each run,
+      # and Mailpit (also started by the AppHost) catching the app's email.
       - name: Test
         run: dotnet test --no-build -c Release
 

@@ -1,0 +1,57 @@
+# 0021: How the outbox worker runs and sends email
+
+Date: 2026-12-20. Status: proposed.
+Fills in what 0012 and `spec/messaging.qnt` leave to the implementation: where the worker
+runs, its timing, and how email leaves the app (sign-in chain step 4a).
+
+## Context
+
+0012 settled the rules: at least once, expiry, a limited number of attempts. The spec leaves
+out timing (retry delays, how long a lease lasts, when a lost lease is taken back) and the
+provider. 0017 D10 named Mailpit locally and Mailjet on the demo, and 0013 D4 fakes the
+provider in the replay. The first message is the sign-in code, which lasts 10 minutes, so a
+retry that waits too long is as bad as none.
+
+## Decision
+
+- **D1: The worker runs inside the app,** as a background service, not as a separate
+  process or container. It polls the outbox every 5 seconds. Each round it takes back leases
+  that have run out, marks expired messages, then claims, sends and records messages one at a
+  time until none is ready. Several app instances can each run one; leases keep them apart.
+  With no SMTP host set, it logs a warning and sends nothing (the demo, until step 5).
+- **D2: Timing defaults,** all settings in the `Messaging` section:
+  - 5 attempts (spec `MAX_ATTEMPTS`).
+  - A transient error waits 1 minute times the attempts used so far before the next try
+    (1, 2, 3, 4 minutes): about 10 minutes in all, the life of a sign-in code.
+  - A lease lasts 5 minutes; a provider call times out after 30 seconds.
+  - A worker calls the provider only if its lease, and the message, will still be good when
+    the call has to end (now + 30 s). This is how the code keeps 0012's rule that the lease
+    outlasts the call, and that nothing arrives after it expires.
+  - A lease is taken back only once it has run out. The spec allows it at any moment, which
+    is safe but would let two workers call the provider at once.
+- **D3: Email goes out over SMTP,** with MailKit: Mailpit locally (in the Aspire AppHost and
+  the tests). A 5xx refusal of the recipient or the message is a permanent error (0012 D3);
+  every other refusal, a timeout or a dropped connection is transient. A refusal of our
+  sender address or our login counts as transient because the fault is in our setup, so
+  those messages run out of attempts and show as failed.
+  For the demo (step 5), Mailjet accepts SMTP with the API key and secret as user name and
+  password, so the same sender works with settings only. Its HTTP Send API would give a
+  clearer answer than SMTP's, at the cost of a second sender. Proposed: SMTP, unless Dustin
+  prefers the API.
+- **D4: A claimed message that expires before it is sent** isn't marked expired by its
+  worker. The worker drops it, as the spec's `send` is disabled; the lease runs out and
+  `expireLease` returns it to pending (or failed, after its last attempt); then
+  `markExpired` marks it. The spec is unchanged.
+
+## Consequences
+
+- The replay sets the spec's small instance: 3 attempts, no retry delay, and a lease longer
+  than any trace, because the spec loses leases only when a trace says so. The driver then
+  takes a lease back directly (`ExpireLease` for one message). Hand-written tests cover the
+  timing that the replay doesn't: leases running out, the look-ahead before a call, retry
+  delays, a provider that never answers.
+- Every message stays in `messaging.messages` with its body, including sign-in codes, which
+  are useless after 10 minutes. How long to keep sent messages is still open (PLAN.md).
+- D4 means an expired message can end as failed if its last attempt was the one in flight. If
+  that matters to people reading the outbox, the spec could let a worker mark a claimed message
+  expired; small change, not needed now.
