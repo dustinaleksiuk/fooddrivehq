@@ -60,6 +60,42 @@ resource "aws_route53_zone" "main" {
   }
 }
 
+# Mailjet sends the sign-in emails (decision 0017 D10). Values as Mailjet's
+# "Senders & Domains" page gives them. None is secret: they are public DNS records.
+
+# Proves to Mailjet that we own the domain.
+resource "aws_route53_record" "mailjet_ownership" {
+  zone_id = aws_route53_zone.main.zone_id
+  name    = "mailjet._0ce8e9f4.citywidefooddrive.org"
+  type    = "TXT"
+  ttl     = 300
+  records = ["0ce8e9f49805aab6ef20a65e4e17d0fa"]
+}
+
+# SPF: mail servers allowed to send as this domain.
+resource "aws_route53_record" "spf" {
+  zone_id = aws_route53_zone.main.zone_id
+  name    = "citywidefooddrive.org"
+  type    = "TXT"
+  ttl     = 300
+  records = ["v=spf1 include:spf.mailjet.com ?all"]
+}
+
+# DKIM: Mailjet's public key for signing our mail.
+locals {
+  mailjet_dkim = "k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0FxaimXHzYA6BgtdSsCybAbry82gIKsprn7zQ24wSv7xWPWojMzysydk31b2WQjAExeGApsQA0tZXe5BT6mIUOXX1eN3ENrlObVkIkmILCAXBky2JFFXafxGeTF3Ra7gPQv4kL0aQu03DX/6VcZ9BxvyjD40CBmNSvNBMdVtSp9yexSvul3ck/lT/9L5wvIBXIXD7/QR9Elum1XwSAmfRrxrsbr9YB1scVdFkoIS6NzLWwBZTxOQrUkAqQGafSrWN+KM+SbqFEf2kDDSYrc0W2L9yGHP7F9ChtQn12gRcoYbRUcl8KPAAHjK++UM1kXzTPBOrI0gqpNn16oMEokgQQIDAQAB"
+}
+
+resource "aws_route53_record" "mailjet_dkim" {
+  zone_id = aws_route53_zone.main.zone_id
+  name    = "mailjet._domainkey.citywidefooddrive.org"
+  type    = "TXT"
+  ttl     = 300
+  # One TXT string holds at most 255 characters, so the key goes in as several strings,
+  # which receivers join back together.
+  records = [join("\"\"", regexall(".{1,255}", local.mailjet_dkim))]
+}
+
 # --- Budget ------------------------------------------------------------------------------
 # Emails when actual spending, or AWS's forecast for the month, passes the limit.
 
