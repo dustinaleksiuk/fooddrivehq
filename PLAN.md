@@ -145,6 +145,10 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      0018 proposed in the same pull request (2026-12-19); carried out in step 6. Until then
      the app migrates at startup.
   3. Code sign-in actions (one file per spec action) plus trace replay with full-state comparison.
+     In review (2026-12-19): all five operations, `ProviderSignIn` included at the module
+     level, and the replay of `signin.qnt` traces. A mutation check by hand (13 bugs put in
+     one at a time) caught 12 in the replay; the 13th, an off-by-one at the request window's
+     edge, is caught by an edge test. Not yet: the invariants as SQL checks (0013 D6).
   4. Web edge: forms, cookie, "me" page, platform admins from configuration, Mailpit,
      Playwright acceptance test.
   5. Demo: Mailjet settings in Parameter Store, checked on the demo.
@@ -155,6 +159,10 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      superuser or can change the schema.
 Later, side pieces that could run beside the chain: Playwright groundwork (from 4) and
 Mailjet in Parameter Store (from 5).
+Google and Microsoft sign-in (Dustin, 2026-12-19): the chain is email codes only. The rule
+(`ProviderSignIn`) is built and replayed in step 3, so the spec and code stay matched; the
+web side (redirects, app registrations, client secrets) waits until more of the app is
+built, and both are done before the September 2027 drive. Google first (0017 D6).
 
 1. ~~Review `spec/access.qnt`.~~ Done 2026-12-17 (0010). ~~The phase model (0004) and the
    `pickups.qnt` changes.~~ Done 2026-12-17 (0011).
@@ -247,6 +255,10 @@ Mailjet in Parameter Store (from 5).
 
 ## Small follow-ups
 
+- The sign-in replay's random traces rarely reach a time limit's exact edge (the small
+  instance's `TICKS` are 1, 9, 10, 50 and 90 days). Adding a tick that lands on the edges
+  (for example 60) to `signin_small` would let the replay catch those off-by-ones too. A
+  spec change, so Dustin's call; the edge tests cover them meanwhile.
 - `pickups.qnt` simulation takes about 6 minutes for 5000 traces (the save form's many
   random choices). Fine for now; trim if it gets in the way.
 

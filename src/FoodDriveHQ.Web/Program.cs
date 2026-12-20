@@ -1,4 +1,5 @@
 using FoodDriveHQ.SignIn;
+using FoodDriveHQ.Web;
 using Npgsql;
 
 // Container health check (see HealthProbe): probe the running app and exit, without starting a host.
@@ -20,6 +21,8 @@ builder.AddNpgsqlDataSource("fooddrivehq");
 builder.Services.AddScoped(provider => provider.GetRequiredService<NpgsqlDataSource>().CreateConnection());
 
 builder.Services.AddSignInModule(builder.Configuration);
+builder.Services.AddSingleton<IInvitedEmails, NobodyInvitedYet>();
+builder.Services.AddSingleton<ISignInCodeOutbox, NoCodeEmailsYet>();
 
 var app = builder.Build();
 
