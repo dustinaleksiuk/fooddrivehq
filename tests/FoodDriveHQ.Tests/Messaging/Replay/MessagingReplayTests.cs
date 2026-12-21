@@ -40,7 +40,7 @@ public sealed class MessagingReplayTests(RunningApp running)
 
         // Each test gets its own database, so the two can run side by side.
         await using var app = await MessagingTestServices.CreateAsync(
-            running.ConnectionString, $"messaging_replay_{(seed == FixedSeed ? "fixed" : "random")}", instance.Settings(), cancellationToken);
+            running, $"messaging_replay_{(seed == FixedSeed ? "fixed" : "random")}", instance.Settings(), cancellationToken);
         var driver = new MessagingDriver(app, instance);
         var seen = new HashSet<string>();
 

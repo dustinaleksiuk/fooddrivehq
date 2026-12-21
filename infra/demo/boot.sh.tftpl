@@ -44,12 +44,20 @@ aws route53 change-resource-record-sets --hosted-zone-id ${zone_id} --change-bat
     \"ResourceRecords\": [{\"Value\": \"$ip\"}]}}]}" >/dev/null
 
 # --- Settings and start ------------------------------------------------------------------
-password=$(aws ssm get-parameter --name ${password_parameter} --with-decryption \
-  --query Parameter.Value --output text)
+# Three database passwords (0018): the superuser's, the migration user's and the app's.
+required() {
+  aws ssm get-parameter --name "$1" --with-decryption --query Parameter.Value --output text
+}
+postgres_password=$(required ${postgres_password_parameter})
+migrator_password=$(required ${migrator_password_parameter})
+app_password=$(required ${app_password_parameter})
 (
   umask 077
-  printf 'POSTGRES_PASSWORD=%s\nSITE_ADDRESS=%s\nDATA_DIR=%s\n' \
-    "$password" "${site_address}" "$data_dir" > .env
+  {
+    printf 'POSTGRES_PASSWORD=%s\nMIGRATOR_PASSWORD=%s\nAPP_PASSWORD=%s\n' \
+      "$postgres_password" "$migrator_password" "$app_password"
+    printf 'SITE_ADDRESS=%s\nDATA_DIR=%s\n' "${site_address}" "$data_dir"
+  } > .env
 )
 
 # App settings (app.env, read by the app container only). Created by hand, not by Terraform,
@@ -97,5 +105,6 @@ plain "$mailjet_secret" mailjet-secret-key
 )
 
 docker compose pull
+# Runs database-users and migrate first (0018); a failure in either fails this service.
 docker compose up -d --wait --remove-orphans
 echo "Stack is up and healthy"

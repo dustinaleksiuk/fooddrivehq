@@ -67,7 +67,7 @@ public sealed partial class SignInCodeEmailTests(RunningApp running)
         var configuration = new ConfigurationBuilder().Build();
         return new ServiceCollection()
             .AddLogging()
-            .AddSingleton(NpgsqlDataSource.Create(running.ConnectionString))
+            .AddSingleton(NpgsqlDataSource.Create(running.AppConnectionString))
             .AddScoped(p => p.GetRequiredService<NpgsqlDataSource>().CreateConnection())
             .AddSignInModule(configuration)
             .AddSingleton<IInvitedEmails>(invitations)

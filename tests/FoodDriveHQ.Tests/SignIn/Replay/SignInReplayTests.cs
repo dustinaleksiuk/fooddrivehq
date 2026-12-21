@@ -39,7 +39,7 @@ public sealed class SignInReplayTests(RunningApp running)
 
         // Each test gets its own database, so the two can run side by side.
         await using var app = await SignInTestServices.CreateAsync(
-            running.ConnectionString, $"signin_replay_{(seed == FixedSeed ? "fixed" : "random")}", instance.Settings(), cancellationToken);
+            running, $"signin_replay_{(seed == FixedSeed ? "fixed" : "random")}", instance.Settings(), cancellationToken);
         var driver = new SignInDriver(app);
         var seen = new HashSet<string>();
 

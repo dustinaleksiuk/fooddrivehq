@@ -200,11 +200,14 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      its own Mailjet subaccount (Dustin: keep it separate, since the old and new systems may
      both run this year as a pilot). A subaccount has its own API key and sender list, so the
      domain is validated there too, with the same DNS records (`infra/account`).
-  6. Migrations as a deploy step and two database users (0018), before the next slice
-     (creating food drives, invites and roles, 0017 D11), which brings the first
-     per-food-drive tables: a `--migrate` flag; a migration user and an app user in Compose,
-     Terraform and Aspire; and a test that fails if the app user owns anything, is a
-     superuser or can change the schema.
+  6. In a pull request (2026-12-21): migrations as a deploy step and two database users
+     (0018). One SQL file, `deploy/database-users.sql`, makes the users and hands the demo's
+     existing tables to the migration user; the demo, the AppHost and the tests all run it.
+     After the merge, in this order: wait for CI to push the image, `terraform apply` of
+     `infra/demo`, then stop and start the demo. Not the other way round: an image from before
+     this change ignores `--migrate` and never exits, so the demo wouldn't start.
+     Next: creating food drives, invites and roles (0017 D11), which brings the first
+     per-food-drive tables and their row-level security.
 Google and Microsoft sign-in (Dustin, 2026-12-19): the chain is email codes only. The rule
 (`ProviderSignIn`) is built and replayed in step 3, so the spec and code stay matched; the
 web side (redirects, app registrations, client secrets) waits until more of the app is

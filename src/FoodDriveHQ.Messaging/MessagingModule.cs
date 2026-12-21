@@ -67,8 +67,8 @@ public static class MessagingModule
     }
 
     /// <summary>
-    /// Brings the <c>messaging</c> schema up to date. The app calls this at startup, before it
-    /// serves requests.
+    /// Brings the <c>messaging</c> schema up to date. Only the <c>--migrate</c> deploy step calls
+    /// this, connected as the migration user (0018); the app never does.
     /// </summary>
     public static async Task MigrateMessagingDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {

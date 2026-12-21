@@ -16,7 +16,7 @@ public class MessagingSchemaTests(RunningApp running)
     }
 
     [Fact]
-    public async Task TheAppCreatesTheMessagingTablesInTheirOwnSchema()
+    public async Task TheMigrationsCreateTheMessagingTablesInTheirOwnSchema()
     {
         var tables = await QueryStringsAsync(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'messaging' ORDER BY table_name");

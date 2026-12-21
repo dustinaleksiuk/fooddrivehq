@@ -16,7 +16,7 @@ public class SignInSchemaTests(RunningApp running)
     }
 
     [Fact]
-    public async Task TheAppCreatesTheSignInTablesInTheirOwnSchema()
+    public async Task TheMigrationsCreateTheSignInTablesInTheirOwnSchema()
     {
         var tables = await QueryStringsAsync(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'signin' ORDER BY table_name");

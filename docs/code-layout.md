@@ -27,6 +27,7 @@ so neither module references the other.
 ```
 src/FoodDriveHQ.Web/
   Program.cs             startup: modules, Razor components (static only), antiforgery, Data Protection
+  DatabaseMigrator.cs    `--migrate`: applies every module's migrations and exits (0018)
   SignInEndpoints.cs     one endpoint per page or form; each calls one operation and picks a page
   PageResults.cs         Page<TPage>(...): the page inside Shell, or the page alone for htmx
   SessionCookie.cs       the session cookie (0017 D7)
@@ -88,7 +89,7 @@ Using sign-in as the example:
 
 ```
 src/FoodDriveHQ.SignIn/
-  SignInModule.cs        public: AddSignInModule (services, settings, operations), MigrateSignInDatabaseAsync
+  SignInModule.cs        public: AddSignInModule (services, settings, operations), MigrateSignInDatabaseAsync (--migrate only)
   SignInOptions.cs       public: the module's settings, with a validator
   Outcome.cs             public: Outcome, Outcome<T>, RefusalReason (the spec's Result and Reason)
   Dependencies.cs        public: what the app must supply (IInvitedEmails, ISignInCodeOutbox)
@@ -140,9 +141,11 @@ src/FoodDriveHQ.SignIn/
   transaction (0016 D3).
 - Optimistic concurrency uses Postgres's `xmin` (`IsRowVersion()`) on rows that two
   requests may change at once.
-- For now the app applies each module's migrations at startup, before it serves requests.
-  0018 moves them to a `--migrate` deploy step, under their own database user, before the
-  first per-food-drive tables.
+- Two database users (0018). `fooddrivehq_migrator` owns the schemas and runs the migrations;
+  `fooddrivehq_app` is the app, owns nothing, and may do only what migrations grant it.
+  `deploy/database-users.sql` makes both, on the server, locally and in tests.
+- The app never migrates. The same program started with `--migrate` does, as a step before it:
+  `database-users`, then `migrate`, then the app, in `deploy/compose.yaml` and in the AppHost.
 
 ## Migrations
 
@@ -151,6 +154,19 @@ dotnet tool restore                                   # once: installs dotnet-ef
 dotnet ef migrations add <Name> --project src/FoodDriveHQ.SignIn --output-dir Migrations
 dotnet ef migrations script --project src/FoodDriveHQ.SignIn   # the SQL, for the pull request
 ```
+
+A migration that creates a table or a sequence also grants the app its use, by hand (0018 D2),
+and a new module's first migration grants the schema:
+
+```csharp
+migrationBuilder.Sql("""
+    GRANT USAGE ON SCHEMA access TO fooddrivehq_app;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON access.food_drives TO fooddrivehq_app;
+    """);
+```
+
+`DatabaseUsersTests` fails for a table or sequence without its grant, or with more than that.
+Add a new module's migration to `DatabaseMigrator` too.
 
 The pull request that adds a migration includes the SQL that `migrations script` prints
 (0016 D8). A test fails if the model changes without a migration.
@@ -168,6 +184,7 @@ tests/FoodDriveHQ.Tests/
                          the static-rendering guard, the code email end to end
   RunningApp.cs          the stack through Aspire, with the test platform admins
   TestSupport.cs         the manual clock, a database per test class
+  DatabaseUsersTests.cs  what the app's database user may and may not do (0018)
   Mailpit.cs             reads the emails Mailpit caught
 ```
 

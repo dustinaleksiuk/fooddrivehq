@@ -64,14 +64,19 @@ internal sealed class MessagingTestServices : IAsyncDisposable
 {
     public static readonly DateTimeOffset Start = new(2027, 9, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private MessagingTestServices(NpgsqlDataSource dataSource, ServiceProvider services, ManualTime time, FakeEmailSender sender)
+    private MessagingTestServices(NpgsqlDataSource dataSource, NpgsqlDataSource appDataSource, ServiceProvider services, ManualTime time, FakeEmailSender sender)
     {
         DataSource = dataSource;
+        this.appDataSource = appDataSource;
         Services = services;
         Time = time;
         Sender = sender;
     }
 
+    // The module under test connects as the app does, so a grant a migration forgot fails its tests.
+    private readonly NpgsqlDataSource appDataSource;
+
+    /// <summary>The tests' own view of the database, as its owner (0018 D2).</summary>
     public NpgsqlDataSource DataSource { get; }
 
     public ServiceProvider Services { get; }
@@ -82,16 +87,17 @@ internal sealed class MessagingTestServices : IAsyncDisposable
 
     /// <summary>Creates (or recreates) the database <paramref name="name"/> and migrates it.</summary>
     public static async Task<MessagingTestServices> CreateAsync(
-        string serverConnectionString, string name, IDictionary<string, string?> settings, CancellationToken cancellationToken)
+        RunningApp running, string name, IDictionary<string, string?> settings, CancellationToken cancellationToken)
     {
-        var connectionString = await TestDatabases.RecreateAsync(serverConnectionString, name, cancellationToken);
+        var database = await TestDatabases.RecreateAsync(running, name, cancellationToken);
         await using (var db = new MessagingDbContext(MessagingModule.Configure(
-            new DbContextOptionsBuilder<MessagingDbContext>(), TestDatabases.Unpooled(connectionString)).Options))
+            new DbContextOptionsBuilder<MessagingDbContext>(), TestDatabases.Unpooled(database.Owner)).Options))
         {
             await db.Database.MigrateAsync(cancellationToken);
         }
 
-        var dataSource = NpgsqlDataSource.Create(connectionString);
+        var dataSource = NpgsqlDataSource.Create(database.Owner);
+        var appDataSource = NpgsqlDataSource.Create(database.App);
         var time = new ManualTime(Start);
         var sender = new FakeEmailSender(time);
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
@@ -99,10 +105,10 @@ internal sealed class MessagingTestServices : IAsyncDisposable
             .AddLogging()
             .AddSingleton<TimeProvider>(time)
             .AddSingleton<IEmailSender>(sender)
-            .AddScoped(_ => dataSource.CreateConnection())
+            .AddScoped(_ => appDataSource.CreateConnection())
             .AddMessagingModule(configuration)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
-        return new MessagingTestServices(dataSource, services, time, sender);
+        return new MessagingTestServices(dataSource, appDataSource, services, time, sender);
     }
 
     /// <summary>Empties the outbox, restarts lease tokens at 1, and puts the fakes back to their start.</summary>
@@ -126,6 +132,7 @@ internal sealed class MessagingTestServices : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
+        await appDataSource.DisposeAsync();
         await DataSource.DisposeAsync();
     }
 }
