@@ -1,0 +1,28 @@
+# Installs Quint and its Rust evaluator, for the jobs that run specs or generate traces.
+#
+# Left alone, Quint downloads the evaluator on first use through GitHub's API, which limits
+# anonymous calls per IP address. Runners share addresses, so that failed at random with "rate
+# limit exceeded" (twice on 2026-12-21). The release file's own link doesn't go through the API.
+#
+# When upgrading Quint, change all three values below: the evaluator's version is
+# QUINT_EVALUATOR_VERSION in Quint's dist/src/rust/binaryManager.js, and the checksum is on
+# the release page (github.com/quint-co/quint/releases). The install fails if they don't match.
+
+name: Install Quint
+description: Installs Quint and its Rust evaluator (Linux x64)
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+
+    - name: Install Quint and its evaluator
+      shell: bash
+      env:
+        # Same version as on Dustin's machine (AGENTS.md).
+        QUINT_VERSION: 0.35.0
+        EVALUATOR_VERSION: v0.8.0
+        EVALUATOR_SHA256: 774020b648a887f511d040fd564a8223c62a996b80f8dc50ea24d8630235be51
+      run: ${{ github.action_path }}/install.sh
