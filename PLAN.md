@@ -128,6 +128,14 @@ read, move them to `PLAN-ARCHIVE.md`.
   SMTP in step 5, not its HTTP API. When invites are built, revisit retry timing for messages
   with no expiry (0021). Without an SMTP host
   (the demo until step 5) the worker logs a warning and sends nothing.
+- 2026-12-20: 0022 proposed (pages and emails): pages and htmx fragments are Razor components
+  rendered statically, never an interactive Blazor mode (a test enforces it); htmx served
+  from the app; pages work without JavaScript; emails in HTML with a text alternative,
+  rendered once into the outbox; no business logic in pages, so another front end could
+  call the same module operations later.
+- 2026-12-21: 0023 proposed (styling): daisyUI 5 on Tailwind, built with Tailwind's
+  standalone CLI (no Node.js); built-in `light` and `dark` themes picked by the device's
+  setting; pages use shared Razor components that wrap daisyUI; emails use inline styles.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
@@ -166,7 +174,9 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
         In a pull request (#11, 2026-12-20), with 0021 accepted.
      b. Web edge: forms, cookie, "me" page (your email, and "platform admin" when
         configuration says so; roles come with Access), platform admins from configuration,
-        Mailpit, Playwright acceptance test.
+        Mailpit, Playwright acceptance test. Pages as in 0022, including the HTML code email
+        (an HTML body column in `messaging.messages`) and the test that no interactive
+        render mode is on, and the daisyUI styling and shared components of 0023.
   5. Demo: Mailjet settings in Parameter Store, checked on the demo. Over SMTP (0021 D3):
      `Messaging__Smtp__Host=in-v3.mailjet.com`, port 587, StartTls, API key and secret as
      user name and password. The domain's Mailjet

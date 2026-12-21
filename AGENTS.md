@@ -29,13 +29,14 @@ end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 
 (messages delivered at least once), 0013 (testing that the code follows the specs) and 0014
 (outcomes of requests in the access spec), 0015 ("organization" renamed to "food drive"),
 0016 (code layout and how modules talk), 0017 (how people sign in), 0018 (migrations as
-a deploy step, under their own database user), 0019 (.NET 11) and 0020 (building and
-smoke-testing the image on a native arm64 runner) and 0021 (how the outbox worker runs and
-sends email) before working.
+a deploy step, under their own database user), 0019 (.NET 11), 0020 (building and
+smoke-testing the image on a native arm64 runner), 0021 (how the outbox worker runs and
+sends email), 0022 (pages as static Razor components with htmx, HTML emails, no logic
+in the pages) and 0023 (styling with daisyUI) before working.
 Decisions 0001-0014 say "organization"; it means a food drive. In short:
 
 - **Stack:** C# / ASP.NET Core on .NET 11 (0019; .NET 12 LTS after the September 2027
-  drive), server-rendered pages + htmx, PostgreSQL, Docker. Aspire for local development
+  drive), server-rendered pages + htmx (static Razor components, never Blazor's interactive modes, 0022; daisyUI, 0023), PostgreSQL, Docker. Aspire for local development
   only. Mailjet for email, Twilio for calls and SMS. Canada only.
 - **Sign-in:** Google, Microsoft, emailed one-time code. No passwords. Invite-only.
 - **Roles:** scoped assignments (user, role, scope). Platform admin, food drive admin,
