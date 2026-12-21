@@ -4,7 +4,7 @@ Current status, next steps, open questions and backlog. Update it at the end of 
 session. Standing instructions are in `AGENTS.md`. When finished items make this file hard to
 read, move them to `PLAN-ARCHIVE.md`.
 
-## Current status (2026-12-20)
+## Current status (2026-12-21)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
@@ -141,7 +141,7 @@ read, move them to `PLAN-ARCHIVE.md`.
   only for `HX-Request-Type: partial` (boosted requests get the whole page), with
   `Vary`; htmx 4 (`:inherited`, `hx-disable`, errors swapped); the antiforgery token in
   `hx-headers`; the Tailwind CLI per build machine (linux-x64, linux-arm64).
-- 2026-12-21: sign-in chain step 4b in a pull request: the sign-in pages (email, code, "me",
+- 2026-12-21: sign-in chain step 4b merged as #14: the sign-in pages (email, code, "me",
   sign out) as static Razor components with htmx 4.0.2 and daisyUI 5.8.3 on Tailwind 4.3.5;
   the session cookie; platform admins from configuration (`Access:PlatformAdmins`, the only
   people invited until Access exists); Data Protection keys in `signin.data_protection_keys`
@@ -185,11 +185,12 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      a. ~~Messaging module: outbox table, a worker with leases, an email sender (SMTP to
         Mailpit locally), replay of `messaging.qnt` traces; sign-in's code email wired to it.~~
         Merged as #11 (2026-12-20), with 0021 accepted.
-     b. Web edge, in a pull request (2026-12-21): forms, cookie, "me" page (your email, and "platform admin" when
+     b. ~~Web edge: forms, cookie, "me" page (your email, and "platform admin" when
         configuration says so; roles come with Access), platform admins from configuration,
         Mailpit, Playwright acceptance test. Pages as in 0022, including the HTML code email
         (an HTML body column in `messaging.messages`) and the test that no interactive
-        render mode is on, and the daisyUI styling and shared components of 0023.
+        render mode is on, and the daisyUI styling and shared components of 0023.~~
+        Merged as #14 (2026-12-21).
   5. Demo: Mailjet settings in Parameter Store, checked on the demo. Also the demo's platform
      admins: `Access__PlatformAdmins__0` from Parameter Store into the app's environment
      (`.env` and `deploy/compose.yaml`); until then nobody can sign in there (the app logs a
