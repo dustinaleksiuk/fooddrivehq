@@ -4,7 +4,8 @@ namespace FoodDriveHQ.Tests;
 
 /// <summary>
 /// The whole local stack (Postgres in Docker + the app) started once for the test run through
-/// the Aspire AppHost, with a throwaway database (0013 D8). The app migrates it at startup.
+/// the Aspire AppHost, with a throwaway database (0013 D8), its users made and its migrations run as on
+/// the server, before the app starts (0018).
 /// </summary>
 public sealed class RunningApp : IAsyncLifetime
 {
@@ -20,8 +21,14 @@ public sealed class RunningApp : IAsyncLifetime
 
     public DistributedApplication App => app ?? throw new InvalidOperationException("The stack hasn't started.");
 
-    /// <summary>The throwaway database's connection string.</summary>
+    /// <summary>The throwaway database, as the superuser: for tests' own setup and checks.</summary>
     public string ConnectionString { get; private set; } = "";
+
+    /// <summary>The same database as the migration user, which owns the schemas (0018 D2).</summary>
+    public string MigratorConnectionString { get; private set; } = "";
+
+    /// <summary>The same database as the app's own user: how the app connects (0018 D2).</summary>
+    public string AppConnectionString { get; private set; } = "";
 
     /// <summary>The app's own address (plain HTTP, like local development).</summary>
     public Uri WebAddress => App.GetEndpoint("web", "http");
@@ -41,13 +48,18 @@ public sealed class RunningApp : IAsyncLifetime
         app = await appHost.BuildAsync(cancellationToken).WaitAsync(Timeout, cancellationToken);
         await app.StartAsync(cancellationToken).WaitAsync(Timeout, cancellationToken);
 
-        // Healthy means the app has started, so its migrations have run.
+        // Healthy means the app has started, so the migrations have run before it.
         await app.ResourceNotifications
             .WaitForResourceHealthyAsync("web", cancellationToken)
             .WaitAsync(Timeout, cancellationToken);
 
-        ConnectionString = await app.GetConnectionStringAsync("fooddrivehq", cancellationToken)
-            ?? throw new InvalidOperationException("No connection string for the database.");
+        ConnectionString = await ConnectionStringAsync("fooddrivehq");
+        MigratorConnectionString = await ConnectionStringAsync("migrator-database");
+        AppConnectionString = await ConnectionStringAsync("app-database");
+
+        async Task<string> ConnectionStringAsync(string name) =>
+            await app.GetConnectionStringAsync(name, cancellationToken)
+                ?? throw new InvalidOperationException($"No connection string {name}.");
     }
 
     public async ValueTask DisposeAsync()

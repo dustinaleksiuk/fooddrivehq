@@ -45,10 +45,11 @@ internal sealed class SignInTestServices : IAsyncDisposable
 {
     public static readonly DateTimeOffset Start = new(2027, 9, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private SignInTestServices(NpgsqlDataSource dataSource, ServiceProvider services, ManualTime time,
+    private SignInTestServices(NpgsqlDataSource dataSource, NpgsqlDataSource appDataSource, ServiceProvider services, ManualTime time,
         FakeInvitedEmails invited, FakeCodeOutbox outbox, SequentialCodeGenerator codes)
     {
         DataSource = dataSource;
+        this.appDataSource = appDataSource;
         Services = services;
         Time = time;
         Invited = invited;
@@ -56,6 +57,10 @@ internal sealed class SignInTestServices : IAsyncDisposable
         Codes = codes;
     }
 
+    // The module under test connects as the app does, so a grant a migration forgot fails its tests.
+    private readonly NpgsqlDataSource appDataSource;
+
+    /// <summary>The tests' own view of the database, as its owner (0018 D2).</summary>
     public NpgsqlDataSource DataSource { get; }
 
     public ServiceProvider Services { get; }
@@ -70,16 +75,17 @@ internal sealed class SignInTestServices : IAsyncDisposable
 
     /// <summary>Creates (or recreates) the database <paramref name="name"/> and migrates it.</summary>
     public static async Task<SignInTestServices> CreateAsync(
-        string serverConnectionString, string name, IDictionary<string, string?> settings, CancellationToken cancellationToken)
+        RunningApp running, string name, IDictionary<string, string?> settings, CancellationToken cancellationToken)
     {
-        var connectionString = await TestDatabases.RecreateAsync(serverConnectionString, name, cancellationToken);
+        var database = await TestDatabases.RecreateAsync(running, name, cancellationToken);
         await using (var db = new SignInDbContext(SignInModule.Configure(
-            new DbContextOptionsBuilder<SignInDbContext>(), TestDatabases.Unpooled(connectionString)).Options))
+            new DbContextOptionsBuilder<SignInDbContext>(), TestDatabases.Unpooled(database.Owner)).Options))
         {
             await db.Database.MigrateAsync(cancellationToken);
         }
 
-        var dataSource = NpgsqlDataSource.Create(connectionString);
+        var dataSource = NpgsqlDataSource.Create(database.Owner);
+        var appDataSource = NpgsqlDataSource.Create(database.App);
         var time = new ManualTime(Start);
         var invited = new FakeInvitedEmails();
         var outbox = new FakeCodeOutbox();
@@ -90,10 +96,10 @@ internal sealed class SignInTestServices : IAsyncDisposable
             .AddSingleton<ICodeGenerator>(codes)
             .AddSingleton<IInvitedEmails>(invited)
             .AddSingleton<ISignInCodeOutbox>(outbox)
-            .AddScoped(_ => dataSource.CreateConnection())
+            .AddScoped(_ => appDataSource.CreateConnection())
             .AddSignInModule(configuration)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
-        return new SignInTestServices(dataSource, services, time, invited, outbox, codes);
+        return new SignInTestServices(dataSource, appDataSource, services, time, invited, outbox, codes);
     }
 
     /// <summary>Empties the tables and puts the fakes back to their start.</summary>
@@ -112,6 +118,7 @@ internal sealed class SignInTestServices : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
+        await appDataSource.DisposeAsync();
         await DataSource.DisposeAsync();
     }
 }

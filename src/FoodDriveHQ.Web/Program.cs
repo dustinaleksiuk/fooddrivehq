@@ -12,12 +12,19 @@ if (HealthProbe.IsRequested(args))
     return await HealthProbe.RunAsync().ConfigureAwait(false);
 }
 
+// The deploy step before a new version starts (0018): apply the migrations and exit.
+if (DatabaseMigrator.IsRequested(args))
+{
+    return await DatabaseMigrator.RunAsync().ConfigureAwait(false);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
 // Registers an NpgsqlDataSource and a health check that opens a connection.
 // Connection string: ConnectionStrings:fooddrivehq (Aspire sets it locally; Compose sets it on the server).
+// It names the app's own database user, which can't change the schema (0018 D2).
 builder.AddNpgsqlDataSource("fooddrivehq");
 
 // One connection per request, shared by every module's DbContext, so a spec step that
@@ -63,12 +70,6 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
-
-// Each module brings its own schema up to date before the app serves requests.
-// Temporary (0018): migrations move to a `--migrate` deploy step under their own database
-// user before the first per-food-drive tables (PLAN.md, sign-in chain step 6).
-await app.Services.MigrateSignInDatabaseAsync().ConfigureAwait(false);
-await app.Services.MigrateMessagingDatabaseAsync().ConfigureAwait(false);
 
 if (app.Services.GetRequiredService<ConfiguredPlatformAdmins>().Count == 0)
 {

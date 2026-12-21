@@ -41,12 +41,12 @@ Decisions 0006 D2 and 0009. What lives where:
 | What | Where | Survives |
 |---|---|---|
 | Postgres data, Caddy's certificates | 10 GB volume `fooddrivehq-demo-data`, mounted at `/srv/fooddrivehq-data` | stop/start and instance replacement; Terraform refuses to delete it |
-| Compose file, Caddyfile, `boot.sh`, `backup.sh` | `s3://fooddrivehq-demo-258442726655/config/`, copied to `/opt/fooddrivehq` at every boot | everything |
+| Compose file, `database-users.sql`, Caddyfile, `boot.sh`, `backup.sh` | `s3://fooddrivehq-demo-258442726655/config/`, copied to `/opt/fooddrivehq` at every boot | everything |
 | Database backups | `s3://fooddrivehq-demo-258442726655/backups/`, one per shutdown, kept 35 days | everything |
-| Postgres password | Parameter Store `/fooddrivehq/demo/postgres-password` | everything |
+| Postgres passwords: superuser, migration user, app (0018) | Parameter Store `/fooddrivehq/demo/postgres-password`, `migrator-password`, `app-password` | everything |
 | Mailjet keys, platform admins | Parameter Store `/fooddrivehq/demo/mailjet-api-key`, `mailjet-secret-key`, `platform-admins`; made by hand (below) | everything |
 
-**Changing a server file** (`deploy/compose.yaml`, `deploy/Caddyfile`, or the scripts in
+**Changing a server file** (`deploy/compose.yaml`, `deploy/database-users.sql`, `deploy/Caddyfile`, or the scripts in
 `demo/*.tftpl`): plan and apply `demo/` (this uploads them), then restart the instance.
 Changing the first-boot setup in `main.tf` (packages, systemd units) replaces the instance
 instead; the data volume moves to the new one.
@@ -91,6 +91,9 @@ aws s3 ls s3://fooddrivehq-demo-258442726655/backups/              # pick one
 aws s3 cp s3://fooddrivehq-demo-258442726655/backups/<file>.dump /tmp/restore.dump
 sudo docker compose stop app
 sudo docker compose exec -T postgres pg_restore -U fooddrivehq -d fooddrivehq \
-  --clean --if-exists --no-owner < /tmp/restore.dump
-sudo docker compose start app && rm /tmp/restore.dump
+  --clean --if-exists --single-transaction < /tmp/restore.dump
+sudo docker compose up -d --wait && rm /tmp/restore.dump
 ```
+
+The last step runs `database-users` and `migrate` before the app starts (0018), which gives the
+tables of an older backup to the migration user and brings its schema up to date.

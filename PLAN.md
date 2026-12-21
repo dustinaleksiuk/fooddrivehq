@@ -191,21 +191,23 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
         (an HTML body column in `messaging.messages`) and the test that no interactive
         render mode is on, and the daisyUI styling and shared components of 0023.~~
         Merged as #14 (2026-12-21).
-  5. Demo: Mailjet and platform admins, in a pull request (2026-12-21). The Mailjet keys
+  5. ~~Demo: Mailjet and platform admins.~~ Merged as #16 and applied 2026-12-21; Dustin
+     signed in on the demo with a code emailed through Mailjet. The Mailjet keys
      (`/fooddrivehq/demo/mailjet-api-key`, `mailjet-secret-key`, SecureString) and the
      admins (`platform-admins`, emails separated by commas) are made by hand in Parameter
      Store, not by Terraform, so secrets stay out of the state and emails out of the repo;
-     `boot.sh` writes them to `app.env`, which only the app container reads
-     (`env_file`, optional). Mailjet over SMTP (0021 D3): `in-v3.mailjet.com`, 587,
-     StartTls. The domain's Mailjet records are in `infra/account`, applied 2026-12-20.
-     Still to do after the merge: Dustin makes the three parameters, `terraform apply` of
-     `infra/demo` (uploads the server files, lets the instance call `GetParameters`), restart
-     the demo, then sign in there with an emailed code.
-  6. Migrations as a deploy step and two database users (0018), before the next slice
-     (creating food drives, invites and roles, 0017 D11), which brings the first
-     per-food-drive tables: a `--migrate` flag; a migration user and an app user in Compose,
-     Terraform and Aspire; and a test that fails if the app user owns anything, is a
-     superuser or can change the schema.
+     `boot.sh` writes them to `app.env`, which only the app container reads. The demo has
+     its own Mailjet subaccount (Dustin: keep it separate, since the old and new systems may
+     both run this year as a pilot). A subaccount has its own API key and sender list, so the
+     domain is validated there too, with the same DNS records (`infra/account`).
+  6. In a pull request (2026-12-21): migrations as a deploy step and two database users
+     (0018). One SQL file, `deploy/database-users.sql`, makes the users and hands the demo's
+     existing tables to the migration user; the demo, the AppHost and the tests all run it.
+     After the merge, in this order: wait for CI to push the image, `terraform apply` of
+     `infra/demo`, then stop and start the demo. Not the other way round: an image from before
+     this change ignores `--migrate` and never exits, so the demo wouldn't start.
+     Next: creating food drives, invites and roles (0017 D11), which brings the first
+     per-food-drive tables and their row-level security.
 Google and Microsoft sign-in (Dustin, 2026-12-19): the chain is email codes only. The rule
 (`ProviderSignIn`) is built and replayed in step 3, so the spec and code stay matched; the
 web side (redirects, app registrations, client secrets) waits until more of the app is
@@ -294,6 +296,13 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
 5. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
 
 ## Open questions (ask Dustin; don't decide alone)
+
+- Email that Mailjet accepts but doesn't deliver (raised 2026-12-21; settle before invites
+  are built): the outbox's `Sent` means only that Mailjet took the message. On 2026-12-21 it
+  accepted two sign-in codes and held them, because the sender wasn't validated, and the app
+  couldn't know. Someone waiting for a code notices; nobody may notice a lost invite or
+  driver email. Should the app take Mailjet's reports of blocked and bounced messages (its
+  event webhooks), and who sees them? It would add to 0012 and `spec/messaging.qnt`.
 
 - Outbox retention (raised 2026-12-20): every message stays in `messaging.messages` with
   its body, sign-in codes included. Delete or blank sent, failed and expired messages after

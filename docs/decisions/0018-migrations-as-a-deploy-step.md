@@ -1,6 +1,7 @@
 # 0018: Migrations run as a deploy step, under their own database user
 
-Date: 2026-12-19. Status: proposed.
+Date: 2026-12-19. Status: proposed. D2 and D3 completed when it was built, 2026-12-21 (how the
+two users are made).
 Settles how database migrations reach the demo and production (0016 D8 chose EF Core
 migrations but not when they run).
 
@@ -49,13 +50,24 @@ with the Access module's first per-food-drive tables, which is sooner.
     backups only; neither the app nor the migrator uses it.
   - Each migration grants the app user what it needs on the tables it creates; a test checks
     that the app user owns nothing and can't change the schema.
+  - They are named `fooddrivehq_migrator` and `fooddrivehq_app` everywhere, since migrations
+    name the app user in their grants.
+  - One SQL file, `deploy/database-users.sql`, makes them. `psql` runs it as the superuser
+    before every migration step, and running it again changes nothing. It also sets their
+    passwords, and hands the migration user any module table it doesn't own yet: the demo's
+    existing ones, and those a restored backup brings back. The alternatives were Postgres's
+    own first-start scripts, which never run on a database that already exists (the demo's),
+    and letting `--migrate` do it, which would give the app's image the superuser's password.
 - **D3: Everywhere the same way.**
-  - Demo: a one-shot `migrate` service in `compose.yaml`; the app starts only after it
-    finishes successfully (`service_completed_successfully`), so `docker compose up -d --wait`
-    fails a deploy whose migration fails. Terraform generates the second password and keeps
-    it in Parameter Store, like the first.
-  - Local development and tests: the AppHost runs the same project with `--migrate` as its
-    own resource, and the app waits for it to complete.
+  - Demo: two one-shot services in `compose.yaml`, `database-users` and then `migrate`; the
+    app starts only after both finish successfully (`service_completed_successfully`), so
+    `docker compose up -d --wait` fails a deploy whose migration fails. The app then stays
+    down until it is fixed. Terraform generates the two new passwords and keeps them in
+    Parameter Store, like the superuser's.
+  - Local development and tests: the AppHost runs the same SQL file, then the same project
+    with `--migrate`, as resources of their own, and the app waits for them to complete. Module
+    tests migrate as the migration user and run the module as the app user, so a forgotten
+    grant fails them.
   - Production (0006 phase 2): the same command, run once before the new version; how is
     settled with phase 2.
 - **D4: When.** Pull request #5 keeps migrating at startup; sign-in's tables have no
@@ -74,4 +86,8 @@ with the Access module's first per-food-drive tables, which is sooner.
   (0006, 0009). The shutdown backup (`pg_dump`) keeps running as the superuser, so it still
   sees every food drive's rows.
 - Two connection strings: the app's, and the migrator's, which only the migrate step sees.
+- An image and the server's Compose file now depend on each other: an image from before this
+  change ignores `--migrate` and never exits. The smoke test therefore starts the previous
+  image with the deploy files of its own commit. Rolling the demo back past this change needs
+  the old Compose file too.
 - Several copies of the app later need no change to migrations: one migrator runs per deploy.

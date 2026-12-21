@@ -252,7 +252,7 @@ public sealed class MessagingOperationsTests(MessagingOperationsTests.Database d
 
         public async ValueTask InitializeAsync() =>
             App = await MessagingTestServices.CreateAsync(
-                running.ConnectionString, "messaging_operations",
+                running, "messaging_operations",
                 new Dictionary<string, string?> { ["Messaging:SendTimeout"] = "00:00:01" }, TestContext.Current.CancellationToken);
 
         public async ValueTask DisposeAsync() => await App.DisposeAsync();

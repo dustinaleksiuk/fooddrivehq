@@ -58,8 +58,8 @@ public static class SignInModule
     }
 
     /// <summary>
-    /// Brings the <c>signin</c> schema up to date. The app calls this at startup, before it
-    /// serves requests.
+    /// Brings the <c>signin</c> schema up to date. Only the <c>--migrate</c> deploy step calls
+    /// this, connected as the migration user (0018); the app never does.
     /// </summary>
     public static async Task MigrateSignInDatabaseAsync(this IServiceProvider services, CancellationToken cancellationToken = default)
     {

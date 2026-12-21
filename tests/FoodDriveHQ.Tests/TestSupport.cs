@@ -10,22 +10,29 @@ internal sealed class ManualTime(DateTimeOffset start) : TimeProvider
     public override DateTimeOffset GetUtcNow() => Now;
 }
 
+/// <summary>A test database's connection strings: the owner's (the migration user) and the app's own user's (0018 D2).</summary>
+internal sealed record TestDatabase(string Owner, string App);
+
 /// <summary>Databases of their own on the test Postgres, so test classes can run side by side.</summary>
 internal static class TestDatabases
 {
-    /// <summary>Drops and creates the database <paramref name="name"/>; returns its connection string.</summary>
-    public static async Task<string> RecreateAsync(string serverConnectionString, string name, CancellationToken cancellationToken)
+    /// <summary>Drops and creates the empty database <paramref name="name"/>, ready for the
+    /// migration user to migrate, as on the server.</summary>
+    public static async Task<TestDatabase> RecreateAsync(RunningApp running, string name, CancellationToken cancellationToken)
     {
-        await using (var admin = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(serverConnectionString) { Pooling = false }.ConnectionString))
+        await using (var admin = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(running.ConnectionString) { Pooling = false }.ConnectionString))
         {
             await admin.OpenAsync(cancellationToken);
             await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS {name} WITH (FORCE)", admin);
             await drop.ExecuteNonQueryAsync(cancellationToken);
-            await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
+            await using var create = new NpgsqlCommand($"CREATE DATABASE {name} OWNER fooddrivehq_migrator", admin);
             await create.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        return new NpgsqlConnectionStringBuilder(serverConnectionString) { Database = name }.ConnectionString;
+        return new TestDatabase(In(running.MigratorConnectionString), In(running.AppConnectionString));
+
+        string In(string connectionString) =>
+            new NpgsqlConnectionStringBuilder(connectionString) { Database = name }.ConnectionString;
     }
 
     /// <summary>Unpooled, so no idle connection outlives a later DROP DATABASE ... WITH (FORCE).</summary>

@@ -154,7 +154,7 @@ public sealed class SignInOperationsTests(SignInOperationsTests.Database databas
 
         public async ValueTask InitializeAsync() =>
             App = await SignInTestServices.CreateAsync(
-                running.ConnectionString, "signin_operations", new Dictionary<string, string?>(), TestContext.Current.CancellationToken);
+                running, "signin_operations", new Dictionary<string, string?>(), TestContext.Current.CancellationToken);
 
         public async ValueTask DisposeAsync() => await App.DisposeAsync();
     }

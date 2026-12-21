@@ -127,9 +127,9 @@ resource "aws_vpc_security_group_egress_rule" "all" {
 }
 
 # --- Settings ----------------------------------------------------------------------------
-# The Postgres password is generated here and kept in Parameter Store (encrypted with the
-# account's default SSM key). It is also in the Terraform state, which is encrypted and
-# private (infra/bootstrap). Letters and digits only, so it needs no quoting anywhere.
+# The Postgres passwords are generated here and kept in Parameter Store (encrypted with the
+# account's default SSM key). They are also in the Terraform state, which is encrypted and
+# private (infra/bootstrap). Letters and digits only, so they need no quoting anywhere.
 
 # Made by hand, never by Terraform (infra/README.md), so their values stay out of the state
 # and out of this public repo; boot.sh leaves a missing one out of the app's settings:
@@ -148,6 +148,21 @@ resource "aws_ssm_parameter" "postgres_password" {
   name  = "${local.parameter_prefix}/postgres-password"
   type  = "SecureString"
   value = random_password.postgres.result
+}
+
+# The migration user's and the app's own (decision 0018 D2). database-users.sql sets them at
+# every deploy, so replacing one here takes effect at the next restart.
+resource "random_password" "database_user" {
+  for_each = toset(["migrator", "app"])
+  length   = 32
+  special  = false
+}
+
+resource "aws_ssm_parameter" "database_user_password" {
+  for_each = random_password.database_user
+  name     = "${local.parameter_prefix}/${each.key}-password"
+  type     = "SecureString"
+  value    = each.value.result
 }
 
 # --- Data disk (decision 0009 D1) --------------------------------------------------------
@@ -274,24 +289,27 @@ resource "aws_s3_bucket_policy" "demo" {
 
 locals {
   template_values = {
-    region             = local.region
-    zone_id            = data.aws_route53_zone.main.zone_id
-    site_address       = local.site_address
-    password_parameter = aws_ssm_parameter.postgres_password.name
-    parameter_prefix   = local.parameter_prefix
-    smtp_host          = "in-v3.mailjet.com"
-    data_dir           = local.data_dir
-    bucket             = aws_s3_bucket.demo.id
+    region                      = local.region
+    zone_id                     = data.aws_route53_zone.main.zone_id
+    site_address                = local.site_address
+    postgres_password_parameter = aws_ssm_parameter.postgres_password.name
+    migrator_password_parameter = aws_ssm_parameter.database_user_password["migrator"].name
+    app_password_parameter      = aws_ssm_parameter.database_user_password["app"].name
+    parameter_prefix            = local.parameter_prefix
+    smtp_host                   = "in-v3.mailjet.com"
+    data_dir                    = local.data_dir
+    bucket                      = aws_s3_bucket.demo.id
     # NVMe serial of an EBS volume: its ID without the dash (vol-0abc -> vol0abc).
     volume_serial = replace(aws_ebs_volume.data.id, "-", "")
   }
 
   # Changing any of these means: terraform apply (uploads them), then restart the instance.
   server_files = {
-    "compose.yaml" = file("${path.module}/../../deploy/compose.yaml")
-    "Caddyfile"    = file("${path.module}/../../deploy/Caddyfile")
-    "boot.sh"      = templatefile("${path.module}/boot.sh.tftpl", local.template_values)
-    "backup.sh"    = templatefile("${path.module}/backup.sh.tftpl", local.template_values)
+    "compose.yaml"       = file("${path.module}/../../deploy/compose.yaml")
+    "database-users.sql" = file("${path.module}/../../deploy/database-users.sql")
+    "Caddyfile"          = file("${path.module}/../../deploy/Caddyfile")
+    "boot.sh"            = templatefile("${path.module}/boot.sh.tftpl", local.template_values)
+    "backup.sh"          = templatefile("${path.module}/backup.sh.tftpl", local.template_values)
   }
 }
 

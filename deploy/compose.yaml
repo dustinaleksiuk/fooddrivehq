@@ -2,7 +2,9 @@
 # Written by hand on purpose; Aspire runs the stack locally instead.
 #
 # Needs a .env file next to this one, never committed (see .env.example):
-#   POSTGRES_PASSWORD  required
+#   POSTGRES_PASSWORD  required: the superuser's, for administration and backups only
+#   MIGRATOR_PASSWORD  required: the migration user's (0018)
+#   APP_PASSWORD       required: the app's own database user's (0018)
 #   SITE_ADDRESS       the public host name Caddy serves and gets a certificate for
 #   APP_IMAGE          optional, defaults to the latest image on GHCR
 #   DATA_DIR           optional, where Postgres data and Caddy certificates live; defaults
@@ -13,10 +15,40 @@
 # The demo server writes it from Parameter Store at every boot (infra/demo/boot.sh.tftpl).
 #
 # Deploy: docker compose up -d --wait  (fails if a container doesn't become healthy)
+# Every deploy first runs two one-shot services in order, and the new app starts only if both
+# succeed (0018): database-users makes the two database users, migrate applies the migrations.
 
 name: fooddrivehq
 
 services:
+  # Makes the migration user and the app's user, or sets their passwords again. The only
+  # service besides postgres that sees the superuser's password.
+  database-users:
+    image: postgres:16
+    command: ["psql", "--no-psqlrc", "--single-transaction", "--set", "ON_ERROR_STOP=1", "--file", "/database-users.sql"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: fooddrivehq
+      PGUSER: fooddrivehq
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?Set MIGRATOR_PASSWORD in .env}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+    volumes:
+      - ./database-users.sql:/database-users.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The app's image, run once to apply the migrations.
+  migrate:
+    image: ${APP_IMAGE:-ghcr.io/dustinaleksiuk/fooddrivehq:latest}
+    command: ["--migrate"]
+    environment:
+      ConnectionStrings__fooddrivehq: "Host=postgres;Database=fooddrivehq;Username=fooddrivehq_migrator;Password=${MIGRATOR_PASSWORD:?Set MIGRATOR_PASSWORD in .env}"
+    depends_on:
+      database-users:
+        condition: service_completed_successfully
+
   app:
     image: ${APP_IMAGE:-ghcr.io/dustinaleksiuk/fooddrivehq:latest}
     restart: unless-stopped
@@ -24,10 +56,10 @@ services:
       - path: app.env
         required: false
     environment:
-      ConnectionStrings__fooddrivehq: "Host=postgres;Database=fooddrivehq;Username=fooddrivehq;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      ConnectionStrings__fooddrivehq: "Host=postgres;Database=fooddrivehq;Username=fooddrivehq_app;Password=${APP_PASSWORD:?Set APP_PASSWORD in .env}"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       # The image has no shell or curl; the app probes itself (HealthProbe in ServiceDefaults).
       test: ["CMD", "dotnet", "FoodDriveHQ.Web.dll", "--health-check"]
