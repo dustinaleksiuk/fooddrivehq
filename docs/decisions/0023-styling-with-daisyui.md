@@ -1,6 +1,6 @@
 # 0023: Styling with daisyUI
 
-Date: 2026-12-21. Status: proposed.
+Date: 2026-12-21, amended the same day (D2). Status: proposed.
 How the pages look, which 0022 left open.
 
 ## Context
@@ -23,7 +23,10 @@ screens; all four do.
   (0022 D4).
 - **D2: The CSS is built with Tailwind's standalone CLI,** a single program, with daisyUI's
   bundle files beside it: no Node.js and no npm in the repository. The CLI and daisyUI
-  versions are pinned and their downloads checked against a checksum. The build runs as part
+  versions are pinned and their downloads checked against a checksum. The CLI is a native
+  program, so the build downloads the one for the machine it runs on: linux-x64 (Dustin's
+  laptop, CI's test job) or linux-arm64 (CI's image runner, and the Docker build stage
+  there), each with its own pinned checksum. The build runs as part
   of the .NET build, so `dotnet build`, the tests and the Docker image all get the same CSS;
   the generated file is not committed.
 - **D3: Themes: daisyUI's built-in `light` (the default) and `dark`,** picked by the

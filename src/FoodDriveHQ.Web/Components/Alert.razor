@@ -1,0 +1,20 @@
+@* A message about what just happened. Error alerts are announced by screen readers at once. *@
+<div role="@(Kind == AlertKind.Error ? "alert" : "status")" class="@CssClass">
+    <span>@ChildContent</span>
+</div>
+
+@code {
+    [Parameter] public AlertKind Kind { get; set; } = AlertKind.Info;
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    // Written out whole so Tailwind finds each class (0023). Errors and warnings are solid,
+    // for contrast; the others soft.
+    private string CssClass => Kind switch
+    {
+        AlertKind.Success => "alert alert-success alert-soft",
+        AlertKind.Warning => "alert alert-warning",
+        AlertKind.Error => "alert alert-error",
+        _ => "alert alert-info alert-soft",
+    };
+}

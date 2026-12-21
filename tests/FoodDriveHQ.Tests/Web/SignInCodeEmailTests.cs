@@ -33,6 +33,9 @@ public sealed partial class SignInCodeEmailTests(RunningApp running)
         var digits = await ScalarAsync<string>($"SELECT digits FROM signin.codes WHERE email = '{email}'");
         Assert.Equal(digits, DigitsPattern().Match(caught.Text).Value);
         Assert.Contains("for 10 minutes", caught.Text, StringComparison.Ordinal);
+        // And in HTML beside the text (0022 D5).
+        Assert.Contains(digits, caught.Html, StringComparison.Ordinal);
+        Assert.Contains("for 10 minutes", caught.Html, StringComparison.Ordinal);
 
         // The email expires with the code (0012 D2).
         Assert.True(await ScalarAsync<bool>(
@@ -69,6 +72,7 @@ public sealed partial class SignInCodeEmailTests(RunningApp running)
             .AddSignInModule(configuration)
             .AddSingleton<IInvitedEmails>(invitations)
             .AddScoped<ISignInCodeOutbox, SignInCodeOutbox>()
+            .AddScoped<EmailRenderer>()
             .AddMessagingModule(configuration)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }

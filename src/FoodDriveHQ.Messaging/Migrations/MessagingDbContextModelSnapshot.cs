@@ -16,7 +16,7 @@ partial class MessagingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220205807_CreateMessagingTables";
+    public override string LastMigrationId => "20261221144206_AddHtmlBody";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -51,6 +51,10 @@ partial class MessagingDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
+
+                b.Property<string>("HtmlBody")
+                    .HasColumnType("text")
+                    .HasColumnName("html_body");
 
                 b.Property<string>("Kind")
                     .IsRequired()

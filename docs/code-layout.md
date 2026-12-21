@@ -8,7 +8,7 @@ module.
 
 | Project | What it holds |
 |---|---|
-| `src/FoodDriveHQ.Web` | The app: startup, pages, htmx endpoints, webhooks. Calls modules' public APIs only. |
+| `src/FoodDriveHQ.Web` | The app: startup, pages, htmx endpoints, webhooks, emails' HTML. Calls modules' public APIs only. |
 | `src/FoodDriveHQ.SignIn` | The sign-in module (`spec/signin.qnt`, 0017). |
 | `src/FoodDriveHQ.Messaging` | The outbox, its worker and the email sender (`spec/messaging.qnt`, 0012, 0021). |
 | `src/FoodDriveHQ.ServiceDefaults` | Health checks, telemetry, the container health probe. |
@@ -21,6 +21,66 @@ Later modules follow the same pattern: `FoodDriveHQ.Access`, `FoodDriveHQ.Pickup
 Where two modules meet, the app wires them: sign-in declares `ISignInCodeOutbox`, and
 `FoodDriveHQ.Web/SignInCodeOutbox.cs` implements it by calling Messaging's `RequestMessage`,
 so neither module references the other.
+
+## The Web project (0022, 0023)
+
+```
+src/FoodDriveHQ.Web/
+  Program.cs             startup: modules, Razor components (static only), antiforgery, Data Protection
+  SignInEndpoints.cs     one endpoint per page or form; each calls one operation and picks a page
+  PageResults.cs         Page<TPage>(...): the page inside Shell, or the page alone for htmx
+  SessionCookie.cs       the session cookie (0017 D7)
+  PlatformAdmins.cs      platform admins from configuration, until Access exists (0017 D9)
+  EmailInput.cs          checks a typed email before a module sees it
+  EmailRenderer.cs       renders an email's HTML component (HtmlRenderer)
+  SignInCodeOutbox.cs    sign-in's code email, text and HTML, into the outbox
+  Pages/                 Shell.razor (the document around every page) and one component per page
+  Components/            the shared components (Button, TextField, Form, Card, Alert): the only
+                         place daisyUI's component classes appear (0023 D4)
+  Emails/                email components: EmailLayout and one per email; inline styles only
+  Styles/app.css         Tailwind's input; Styles/Tailwind.targets builds wwwroot/css/app.css
+  wwwroot/lib/           htmx, pinned and checked in (htmx-<version>.min.js)
+```
+
+- An endpoint is a static method in an `...Endpoints` class: it binds the form with
+  `[FromForm]`, calls one module operation, and returns `PageResults.Page<SomePage>(...)` with
+  the outcome as the page's parameters, or a redirect. No rule lives in an endpoint or a
+  component (0022 D7). Checking that typed text is an email address is input parsing, not a rule.
+- Every form is the `Form` component: a real `<form method="post">` with the antiforgery token.
+  `Shell` puts `hx-boost:inherited` on `<body>`, so with JavaScript htmx sends forms and links
+  and swaps the body; without it they work as plain HTML. A POST that succeeds redirects.
+- `PageResults.Page` answers `HX-Request-Type: partial` with the page component alone (a
+  fragment) and everything else with the whole document, and sets `Vary` and `no-store`.
+- No interactive render mode, no `@page`, no `MapRazorComponents`, no `@onclick`-style
+  handlers, and no Blazor scripts (`RequiresAspNetWebAssets` is false).
+  `StaticRenderingOnlyTests` fails the build otherwise.
+- htmx 4: attributes reach the elements inside only with `:inherited`, `hx-disable` disables
+  elements during a request, and error responses (4xx, 5xx) are swapped in, so an error answer
+  is a page fit to show.
+
+### Styling
+
+`dotnet build` downloads Tailwind's standalone CLI and daisyUI into
+`src/FoodDriveHQ.Web/obj/tailwind/` (once, checked against the sums in `Tailwind.targets`)
+and builds `wwwroot/css/app.css` when a `.razor` file or `app.css` changed. To rebuild the CSS
+on every save while the app runs, from the repository root:
+
+```bash
+src/FoodDriveHQ.Web/obj/tailwind/tailwindcss-4.3.5-linux-x64 --watch \
+  -i src/FoodDriveHQ.Web/Styles/app.css -o src/FoodDriveHQ.Web/wwwroot/css/app.css
+```
+
+Tailwind writes only the classes it finds in `Pages/` and `Components/`, so a class is always
+written out whole (`"btn btn-primary"`, never `"btn-" + kind`).
+
+### Signing in locally
+
+Only platform admins can sign in until Access exists. Set yours once, then run the AppHost; the
+code email lands in Mailpit (linked from the Aspire dashboard):
+
+```bash
+dotnet user-secrets set "Access:PlatformAdmins:0" "you@example.org" --project src/FoodDriveHQ.AppHost
+```
 
 ## Inside a module
 
@@ -104,6 +164,9 @@ tests/FoodDriveHQ.Tests/
   SignIn/SignInTestServices.cs   the module wired with fakes (time, invitations, outbox, digits)
   Messaging/Replay/      the same for messaging.qnt
   Messaging/MessagingTestServices.cs   the module wired with a fake provider and clock
+  Web/                   the pages over plain HTTP (PageClient), in a browser (Playwright),
+                         the static-rendering guard, the code email end to end
+  RunningApp.cs          the stack through Aspire, with the test platform admins
   TestSupport.cs         the manual clock, a database per test class
   Mailpit.cs             reads the emails Mailpit caught
 ```
@@ -126,3 +189,12 @@ tests/FoodDriveHQ.Tests/
 - Quint must be installed (CI installs 0.35.0); without it the test fails rather than skips.
 - Random traces rarely land exactly on a time limit's edge, so each edge also has a
   hand-written test (`SignInOperationsTests`).
+
+## Acceptance tests (Playwright)
+
+`SignInInBrowserTests` runs each flow in headless Chromium against the stack Aspire starts, once
+with JavaScript (htmx) and once without (0022 D4), and fails on a script error or an unexpected
+failed response. The first run on a machine downloads Chromium into `~/.cache/ms-playwright`;
+CI also installs its system libraries. Each test that asks for a code signs in as its own
+platform admin (`RunningApp.PlatformAdmins`), because a new code cancels the address's earlier
+one.

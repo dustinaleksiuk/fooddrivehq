@@ -136,6 +136,19 @@ read, move them to `PLAN-ARCHIVE.md`.
 - 2026-12-21: 0023 proposed (styling): daisyUI 5 on Tailwind, built with Tailwind's
   standalone CLI (no Node.js); built-in `light` and `dark` themes picked by the device's
   setting; pages use shared Razor components that wrap daisyUI; emails use inline styles.
+- 2026-12-21: 0022 and 0023 amended after review (Dustin agreed): endpoints return
+  `RazorComponentResult` and components only render, not `MapRazorComponents`; a fragment
+  only for `HX-Request-Type: partial` (boosted requests get the whole page), with
+  `Vary`; htmx 4 (`:inherited`, `hx-disable`, errors swapped); the antiforgery token in
+  `hx-headers`; the Tailwind CLI per build machine (linux-x64, linux-arm64).
+- 2026-12-21: sign-in chain step 4b in a pull request: the sign-in pages (email, code, "me",
+  sign out) as static Razor components with htmx 4.0.2 and daisyUI 5.8.3 on Tailwind 4.3.5;
+  the session cookie; platform admins from configuration (`Access:PlatformAdmins`, the only
+  people invited until Access exists); Data Protection keys in `signin.data_protection_keys`
+  (Dustin chose the sign-in schema); the code email in HTML too (`messaging.messages.html_body`);
+  forwarded headers from Caddy, so the per-IP limit counts visitors; Playwright acceptance tests
+  in the test project (Dustin's choice), with and without JavaScript. Dustin prefers the latest
+  versions of libraries and tools.
 - Bugs found in the Rails app are logged in `../fooddrive/KNOWN_BUGS.md`. Fixing them is a
   separate effort; don't fix them from here.
 
@@ -171,13 +184,16 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
   4. Split in two (Dustin 2026-12-20):
      a. ~~Messaging module: outbox table, a worker with leases, an email sender (SMTP to
         Mailpit locally), replay of `messaging.qnt` traces; sign-in's code email wired to it.~~
-        In a pull request (#11, 2026-12-20), with 0021 accepted.
-     b. Web edge: forms, cookie, "me" page (your email, and "platform admin" when
+        Merged as #11 (2026-12-20), with 0021 accepted.
+     b. Web edge, in a pull request (2026-12-21): forms, cookie, "me" page (your email, and "platform admin" when
         configuration says so; roles come with Access), platform admins from configuration,
         Mailpit, Playwright acceptance test. Pages as in 0022, including the HTML code email
         (an HTML body column in `messaging.messages`) and the test that no interactive
         render mode is on, and the daisyUI styling and shared components of 0023.
-  5. Demo: Mailjet settings in Parameter Store, checked on the demo. Over SMTP (0021 D3):
+  5. Demo: Mailjet settings in Parameter Store, checked on the demo. Also the demo's platform
+     admins: `Access__PlatformAdmins__0` from Parameter Store into the app's environment
+     (`.env` and `deploy/compose.yaml`); until then nobody can sign in there (the app logs a
+     warning). Over SMTP (0021 D3):
      `Messaging__Smtp__Host=in-v3.mailjet.com`, port 587, StartTls, API key and secret as
      user name and password. The domain's Mailjet
      records (ownership TXT, SPF, DKIM) are in `infra/account`, applied 2026-12-20; still to
@@ -187,8 +203,7 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      per-food-drive tables: a `--migrate` flag; a migration user and an app user in Compose,
      Terraform and Aspire; and a test that fails if the app user owns anything, is a
      superuser or can change the schema.
-Later, side pieces that could run beside the chain: Playwright groundwork (from 4) and
-Mailjet in Parameter Store (from 5).
+Later, a side piece that could run beside the chain: Mailjet in Parameter Store (from 5).
 Google and Microsoft sign-in (Dustin, 2026-12-19): the chain is email codes only. The rule
 (`ProviderSignIn`) is built and replayed in step 3, so the spec and code stay matched; the
 web side (redirects, app registrations, client secrets) waits until more of the app is

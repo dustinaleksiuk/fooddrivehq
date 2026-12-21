@@ -1,0 +1,27 @@
+@* Asks for an email to send a sign-in code to (0017). Shown by SignInEndpoints. *@
+<Card Title="Sign in">
+    @if (Error is not null)
+    {
+        <Alert Kind="AlertKind.Error">@Error</Alert>
+    }
+    @if (Notice is not null)
+    {
+        <Alert Kind="AlertKind.Info">@Notice</Alert>
+    }
+    <p>We'll email you a code to sign in with. There's no password.</p>
+    <Form Action="/sign-in">
+        <TextField Label="Email" Name="email" Type="email" Value="@Email" AutoComplete="email" MaxLength="254"
+                   Required="true" AutoFocus="true" Invalid="@(Error is not null)" />
+        <Button>Email me a code</Button>
+    </Form>
+</Card>
+
+@code {
+    [Parameter] public string? Email { get; set; }
+
+    /// <summary>What was wrong with the last try, if anything.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Something to tell the person that isn't about their typing (signed out, for example).</summary>
+    [Parameter] public string? Notice { get; set; }
+}

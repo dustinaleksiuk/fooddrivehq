@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <!-- Pages are rendered on the server only (0022 D2), so ship none of Blazor's scripts
+         (blazor.web.js and the like), which the SDK adds to any project with .razor files. -->
+    <RequiresAspNetWebAssets>false</RequiresAspNetWebAssets>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Aspire.Npgsql" />
   </ItemGroup>
@@ -13,5 +19,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="FoodDriveHQ.Tests" />
   </ItemGroup>
+
+  <!-- wwwroot/css/app.css, built with Tailwind and daisyUI on every build (0023 D2). -->
+  <Import Project="Styles/Tailwind.targets" />
 
 </Project>

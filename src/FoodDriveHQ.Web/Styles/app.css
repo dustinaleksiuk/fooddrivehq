@@ -1,0 +1,23 @@
+/* The app's CSS (0023): Tailwind with daisyUI, built into wwwroot/css/app.css by
+   Styles/Tailwind.targets on every `dotnet build`. Don't edit the built file.
+
+   Tailwind writes only the classes it finds in the files below, so a class name must be
+   written out whole in a .razor or .cs file ("btn-primary", never "btn-" + kind). */
+@import "tailwindcss" source(none);
+@source "../Pages";
+@source "../Components";
+
+/* Built-in themes only, picked by the device's dark-mode setting (0023 D3). The plugin file
+   is downloaded and checked by Styles/Tailwind.targets. */
+@plugin "../obj/tailwind/daisyui.mjs" {
+  themes: light --default, dark --prefersdark;
+}
+
+/* A spinner takes no room until htmx is sending its form (htmx's own style only fades it). */
+.htmx-indicator {
+  display: none;
+}
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  display: inline-block;
+}

@@ -19,6 +19,10 @@ internal sealed class Message
     /// <summary>Plain text.</summary>
     public required string Body { get; set; }
 
+    /// <summary>The HTML version, rendered when the message was requested (0022 D6); null for
+    /// a text-only email.</summary>
+    public string? HtmlBody { get; set; }
+
     public DateTimeOffset RequestedAt { get; set; }
 
     /// <summary>Nothing may be sent at or after this moment (0012 D2). Spec: <c>expiresAt</c>.</summary>

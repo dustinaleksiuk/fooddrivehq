@@ -40,6 +40,7 @@ internal sealed class MessagingDbContext(DbContextOptions<MessagingDbContext> op
             message.Property(m => m.ToAddress).HasColumnName("to_address");
             message.Property(m => m.Subject).HasColumnName("subject");
             message.Property(m => m.Body).HasColumnName("body");
+            message.Property(m => m.HtmlBody).HasColumnName("html_body");
             message.Property(m => m.RequestedAt).HasColumnName("requested_at");
             message.Property(m => m.ExpiresAt).HasColumnName("expires_at");
             message.Property(m => m.Status).HasColumnName("status").HasConversion<string>();

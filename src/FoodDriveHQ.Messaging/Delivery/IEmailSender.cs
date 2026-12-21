@@ -15,8 +15,9 @@ internal interface IEmailSender
     bool IsConfigured { get; }
 }
 
-/// <summary>One email as the worker hands it over, with its outbox id.</summary>
-internal sealed record EmailToSend(long MessageId, string To, string Subject, string Body);
+/// <summary>One email as the worker hands it over, with its outbox id. <paramref name="HtmlBody"/>
+/// is null for a text-only email.</summary>
+internal sealed record EmailToSend(long MessageId, string To, string Subject, string Body, string? HtmlBody = null);
 
 /// <summary>The provider's answer: the spec's <c>Answer</c>, less <c>LostAnswer</c>, which a
 /// worker can't tell from a transient error.</summary>

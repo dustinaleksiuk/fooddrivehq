@@ -27,6 +27,23 @@ public sealed class SmtpEmailSenderTests(RunningApp running)
     }
 
     [Fact]
+    public async Task AnEmailWithHtmlCarriesBothVersions()
+    {
+        // 0022 D5: HTML with a plain-text alternative, as multipart/alternative.
+        using var mailpit = new Mailpit(running);
+        var sender = Sender(mailpit.Smtp.Host, mailpit.Smtp.Port);
+        var to = $"smtp-html-{Guid.NewGuid():N}@example.org";
+
+        var result = await sender.SendAsync(
+            new EmailToSend(8, to, "Testing", "Plain hello.", "<p>HTML <strong>hello</strong>.</p>"), Cancel);
+
+        Assert.Equal(SendAnswer.Delivered, result.Answer);
+        var caught = await mailpit.WaitForEmailToAsync(to, TimeSpan.FromSeconds(10), Cancel);
+        Assert.Contains("Plain hello.", caught.Text, StringComparison.Ordinal);
+        Assert.Contains("<strong>hello</strong>", caught.Html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnUnreachableServerThrowsSoTheWorkerRetries()
     {
         // Nothing listens on port 1 on the test machine.

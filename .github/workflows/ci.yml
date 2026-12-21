@@ -54,9 +54,15 @@ jobs:
       - name: Build (warnings as errors)
         run: dotnet build --no-restore -c Release
 
+      # The Playwright tests download headless Chromium themselves; the system libraries it
+      # needs take root, so they're installed here (GitHub's runners include PowerShell).
+      - name: Install Chromium's libraries
+        run: pwsh tests/FoodDriveHQ.Tests/bin/Release/net11.0/playwright.ps1 install-deps chromium
+
       # Starts Postgres in Docker through the Aspire AppHost; the runner has Docker.
       # Includes the sign-in and messaging trace replays: a fixed seed and a new random one each run,
-      # and Mailpit (also started by the AppHost) catching the app's email.
+      # and Mailpit (also started by the AppHost) catching the app's email, and the Playwright
+      # acceptance tests in headless Chromium.
       - name: Test
         run: dotnet test --no-build -c Release
 

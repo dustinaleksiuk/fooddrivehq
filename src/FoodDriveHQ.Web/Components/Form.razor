@@ -1,0 +1,20 @@
+@*
+    A form that posts to an endpoint (0022 D4): a real form, so it works without JavaScript;
+    with JavaScript, htmx boosts it (hx-boost on <body>). It carries the antiforgery token the
+    endpoint checks, and its buttons are disabled while htmx sends it.
+*@
+<form method="post" action="@Action" hx-disable="find button" class="@Class">
+    <input type="hidden" name="@Antiforgery.FormFieldName" value="@Antiforgery.RequestToken" />
+    @ChildContent
+</form>
+
+@code {
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+
+    [Parameter] public string? Class { get; set; } = "flex flex-col gap-4";
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    /// <summary>Supplied by <see cref="Shell"/> for every page and fragment.</summary>
+    [CascadingParameter] public AntiforgeryTokenSet Antiforgery { get; set; } = default!;
+}

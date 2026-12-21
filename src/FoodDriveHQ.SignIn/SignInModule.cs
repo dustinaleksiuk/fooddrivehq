@@ -1,6 +1,7 @@
 using System.Data.Common;
 using FoodDriveHQ.SignIn.Data;
 using FoodDriveHQ.SignIn.Operations;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,6 +70,14 @@ public static class SignInModule
             await db.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Keeps ASP.NET Core's Data Protection keys in <c>signin.data_protection_keys</c> (0017 D7),
+    /// so form tokens and cookies protected by them still work after a restart or deploy, and
+    /// every copy of the app shares them.
+    /// </summary>
+    public static IDataProtectionBuilder PersistKeysToSignInDatabase(this IDataProtectionBuilder builder) =>
+        builder.PersistKeysToDbContext<SignInDbContext>();
 
     private static SignInOptions Options(IServiceProvider provider) =>
         provider.GetRequiredService<IOptions<SignInOptions>>().Value;

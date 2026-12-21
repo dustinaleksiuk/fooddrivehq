@@ -21,7 +21,7 @@ public class SignInSchemaTests(RunningApp running)
         var tables = await QueryStringsAsync(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'signin' ORDER BY table_name");
 
-        Assert.Equal(["__ef_migrations_history", "code_requests", "codes", "sessions"], tables);
+        Assert.Equal(["__ef_migrations_history", "code_requests", "codes", "data_protection_keys", "sessions"], tables);
     }
 
     [Fact]

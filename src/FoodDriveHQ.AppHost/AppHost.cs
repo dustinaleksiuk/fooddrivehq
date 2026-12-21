@@ -23,7 +23,7 @@ var mailpit = builder.AddContainer("mailpit", "axllent/mailpit", "v1.35.1")
     .WithEndpoint(targetPort: 1025, name: "smtp", scheme: "tcp");
 var smtp = mailpit.GetEndpoint("smtp");
 
-builder.AddDotnetProject("web", "../FoodDriveHQ.Web")
+var web = builder.AddDotnetProject("web", "../FoodDriveHQ.Web")
     .WithReference(database)
     .WaitFor(database)
     .WithEnvironment("Messaging__Smtp__Host", smtp.Property(EndpointProperty.Host))
@@ -31,5 +31,14 @@ builder.AddDotnetProject("web", "../FoodDriveHQ.Web")
     .WithEnvironment("Messaging__Smtp__Security", "None")
     .WaitFor(mailpit)
     .WithHttpHealthCheck("/health");
+
+// Who may sign in locally: the platform admins (0017 D9), passed on from the AppHost's own
+// configuration. Set yours once with
+//   dotnet user-secrets set "Access:PlatformAdmins:0" "you@example.org" --project src/FoodDriveHQ.AppHost
+// Tests pass theirs on the command line (--Access:PlatformAdmins:0=...).
+foreach (var admin in builder.Configuration.GetSection("Access:PlatformAdmins").GetChildren())
+{
+    web.WithEnvironment($"Access__PlatformAdmins__{admin.Key}", admin.Value);
+}
 
 await builder.Build().RunAsync().ConfigureAwait(false);
