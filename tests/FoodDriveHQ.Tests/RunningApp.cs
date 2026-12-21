@@ -10,6 +10,12 @@ public sealed class RunningApp : IAsyncLifetime
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
+    /// <summary>The platform admins the app is started with (0017 D9): the only people who can
+    /// sign in. Each test that asks for a code has its own, since a new code cancels the
+    /// address's earlier one (0017 D3).</summary>
+    public static readonly IReadOnlyList<string> PlatformAdmins =
+        ["browser-js@example.org", "browser-no-js@example.org", "pages@example.org", "pages-invited@example.org"];
+
     private DistributedApplication? app;
 
     public DistributedApplication App => app ?? throw new InvalidOperationException("The stack hasn't started.");
@@ -17,12 +23,21 @@ public sealed class RunningApp : IAsyncLifetime
     /// <summary>The throwaway database's connection string.</summary>
     public string ConnectionString { get; private set; } = "";
 
+    /// <summary>The app's own address (plain HTTP, like local development).</summary>
+    public Uri WebAddress => App.GetEndpoint("web", "http");
+
+    /// <summary>A client for the app that doesn't follow redirects, so tests can see them.</summary>
+    public HttpClient CreateClient() =>
+        new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { BaseAddress = WebAddress };
+
     public async ValueTask InitializeAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
         var appHost = await DistributedApplicationTestingBuilder
-            .CreateAsync<Projects.FoodDriveHQ_AppHost>(["--Postgres:Throwaway=true"], cancellationToken);
+            .CreateAsync<Projects.FoodDriveHQ_AppHost>(
+                ["--Postgres:Throwaway=true", .. PlatformAdmins.Select((email, i) => $"--Access:PlatformAdmins:{i}={email}")],
+                cancellationToken);
         app = await appHost.BuildAsync(cancellationToken).WaitAsync(Timeout, cancellationToken);
         await app.StartAsync(cancellationToken).WaitAsync(Timeout, cancellationToken);
 

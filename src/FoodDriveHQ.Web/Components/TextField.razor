@@ -1,0 +1,42 @@
+@* A labelled text input. *@
+<fieldset class="fieldset">
+    <label class="fieldset-legend text-sm" for="@Id">@Label</label>
+    <input id="@Id" name="@Name" type="@Type" value="@Value" class="@(Invalid ? "input input-error w-full" : "input w-full")"
+           autocomplete="@AutoComplete" inputmode="@InputMode" pattern="@Pattern" maxlength="@MaxLength"
+           required="@Required" autofocus="@AutoFocus" aria-invalid="@(Invalid ? "true" : null)" @attributes="Extra" />
+    @if (Hint is not null)
+    {
+        <p class="label text-sm whitespace-normal">@Hint</p>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The form field's name, which the endpoint binds.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    [Parameter] public string Type { get; set; } = "text";
+
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public string? AutoComplete { get; set; }
+
+    [Parameter] public string? InputMode { get; set; }
+
+    [Parameter] public string? Pattern { get; set; }
+
+    [Parameter] public int? MaxLength { get; set; }
+
+    [Parameter] public bool Required { get; set; }
+
+    [Parameter] public bool AutoFocus { get; set; }
+
+    [Parameter] public bool Invalid { get; set; }
+
+    [Parameter] public string? Hint { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)] public IDictionary<string, object>? Extra { get; set; }
+
+    private string Id => "field-" + Name;
+}

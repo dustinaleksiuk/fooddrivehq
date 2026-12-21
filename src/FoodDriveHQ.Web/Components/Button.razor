@@ -1,0 +1,21 @@
+@* A button. A submit button shows a spinner while htmx sends its form. *@
+<button type="@Type" class="@CssClass">
+    <span class="loading loading-spinner loading-sm htmx-indicator" aria-hidden="true"></span>
+    @ChildContent
+</button>
+
+@code {
+    [Parameter] public ButtonKind Kind { get; set; } = ButtonKind.Primary;
+
+    [Parameter] public string Type { get; set; } = "submit";
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    // Written out whole so Tailwind finds each class (0023).
+    private string CssClass => Kind switch
+    {
+        ButtonKind.Secondary => "btn btn-outline btn-primary",
+        ButtonKind.Link => "btn btn-link px-0",
+        _ => "btn btn-primary",
+    };
+}

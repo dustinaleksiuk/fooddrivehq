@@ -19,10 +19,12 @@ internal sealed class SmtpEmailSender(IOptions<MessagingOptions> options) : IEma
     {
         var smtp = options.Smtp;
         var host = smtp.Host ?? throw new InvalidOperationException("Messaging:Smtp:Host isn't set.");
+        // Text and HTML together as multipart/alternative (0022 D5); the client shows the best it can.
+        var body = new BodyBuilder { TextBody = email.Body, HtmlBody = email.HtmlBody };
         var message = new MimeMessage
         {
             Subject = email.Subject,
-            Body = new TextPart("plain") { Text = email.Body },
+            Body = body.ToMessageBody(),
         };
         message.From.Add(MailboxAddress.Parse(options.FromAddress));
         // An unparseable address can never be delivered.

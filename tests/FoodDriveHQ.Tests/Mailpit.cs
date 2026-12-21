@@ -27,6 +27,7 @@ internal sealed class Mailpit(RunningApp running) : IDisposable
                     message.GetProperty("From").GetProperty("Address").GetString()!,
                     message.GetProperty("Subject").GetString()!,
                     message.GetProperty("Text").GetString()!,
+                    message.GetProperty("HTML").GetString() ?? "",
                     messages.GetArrayLength());
             }
 
@@ -42,5 +43,6 @@ internal sealed class Mailpit(RunningApp running) : IDisposable
     public void Dispose() => http.Dispose();
 }
 
+/// <param name="Html">The HTML part; empty for a text-only email.</param>
 /// <param name="Count">How many emails to that address Mailpit had.</param>
-internal sealed record CaughtEmail(string From, string Subject, string Text, int Count);
+internal sealed record CaughtEmail(string From, string Subject, string Text, string Html, int Count);

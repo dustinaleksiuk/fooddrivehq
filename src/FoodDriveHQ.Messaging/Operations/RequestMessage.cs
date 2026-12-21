@@ -40,6 +40,7 @@ public sealed class RequestMessage
             ToAddress = email.To,
             Subject = email.Subject,
             Body = email.Body,
+            HtmlBody = email.HtmlBody,
             RequestedAt = now,
             ExpiresAt = expiresAt,
             Status = MessageStatus.Pending,

@@ -10,7 +10,7 @@
 # pulled or doesn't start, it warns and tests the candidate on a fresh database.
 #
 # Passes when `docker compose up --wait` gets every container healthy, /health answers "Healthy"
-# through Caddy over HTTPS, and the app logged no error. Caddy is published on a free local
+# through Caddy over HTTPS, the sign-in page and the CSS load, and the app logged no error. Caddy is published on a free local
 # port, not 80 and 443, so a runner that already uses those doesn't matter.
 set -euo pipefail
 
@@ -76,6 +76,24 @@ check_health() {
   return 1
 }
 
+# The pages work in production settings: a page renders (its form token needs the Data
+# Protection keys in Postgres) and the built CSS is in the image.
+check_pages() {
+  local port page css
+  port=$(compose port caddy 443 | cut -d: -f2)
+  page=$(curl -sk --max-time 10 "https://localhost:$port/sign-in" || true)
+  if ! grep -q "Email me a code" <<<"$page" || ! grep -q "__RequestVerificationToken" <<<"$page"; then
+    echo "::error::/sign-in didn't show the sign-in form"
+    return 1
+  fi
+  css=$(curl -sk --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' "https://localhost:$port/css/app.css" || true)
+  if [[ "$css" != "200 text/css"* ]]; then
+    echo "::error::/css/app.css answered '$css', expected 200 text/css"
+    return 1
+  fi
+  echo "/sign-in and /css/app.css through Caddy: OK"
+}
+
 check_no_errors() {
   # ASP.NET Core's console logger starts error lines with "fail:" or "crit:".
   local errors
@@ -100,5 +118,6 @@ fi
 echo "== Candidate image: $candidate"
 start "$candidate"
 check_health
+check_pages
 check_no_errors
 echo "Smoke test passed."

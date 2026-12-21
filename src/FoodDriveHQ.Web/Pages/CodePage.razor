@@ -1,0 +1,36 @@
+@*
+    After a code request: the same page whether or not the email is invited (0017 D5), with
+    the form to type the code into.
+*@
+<Card Title="Check your email">
+    @if (Error is not null)
+    {
+        <Alert Kind="AlertKind.Error">@Error</Alert>
+    }
+    <p>
+        If <strong class="break-all">@Email</strong> may sign in, we've sent it a 6-digit code. The code works
+        once, for @CodeMinutes minutes. If you asked more than once, use the newest code.
+    </p>
+    <Form Action="/sign-in/code">
+        <input type="hidden" name="email" value="@Email" />
+        <TextField Label="Code" Name="code" InputMode="numeric" AutoComplete="one-time-code" Pattern="[0-9]{6}" MaxLength="6"
+                   Required="true" AutoFocus="true" Invalid="@(Error is not null)" />
+        <Button>Sign in</Button>
+    </Form>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <Form Action="/sign-in" Class="contents">
+            <input type="hidden" name="email" value="@Email" />
+            <Button Kind="ButtonKind.Link">Send a new code</Button>
+        </Form>
+        <a href="/sign-in" class="link">Use a different email</a>
+    </div>
+</Card>
+
+@code {
+    [Parameter, EditorRequired] public string Email { get; set; } = "";
+
+    /// <summary>How long a code works (SignIn:CodeLifetime).</summary>
+    [Parameter, EditorRequired] public int CodeMinutes { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+}

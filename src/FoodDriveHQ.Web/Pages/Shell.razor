@@ -1,0 +1,53 @@
+@*
+    Around every page (0022 D1): the HTML document, the CSS and htmx, and the antiforgery token
+    for every form and htmx request (0022 consequences). For a fragment (0022 D4) it renders
+    the page component alone. Endpoints don't use it directly: see PageResults.
+*@
+@using System.Text.Json
+@if (Fragment)
+{
+    <CascadingValue Value="Antiforgery" IsFixed="true">
+        <DynamicComponent Type="Page" Parameters="PageParameters" />
+    </CascadingValue>
+}
+else
+{
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>@Title · Food Drive HQ</title>
+        <link rel="stylesheet" href="/css/app.css" />
+        <script src="/lib/htmx-4.0.2.min.js" defer></script>
+    </head>
+    <body class="min-h-screen bg-base-200 text-base-content" hx-boost:inherited="true" hx-headers:inherited="@HtmxHeaders">
+        <header class="navbar bg-base-100 shadow-sm px-4">
+            <a href="/" class="text-lg font-semibold">Food Drive HQ</a>
+        </header>
+        <main class="mx-auto w-full max-w-md p-4 sm:py-10">
+            <CascadingValue Value="Antiforgery" IsFixed="true">
+                <DynamicComponent Type="Page" Parameters="PageParameters" />
+            </CascadingValue>
+        </main>
+    </body>
+    </html>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The page component, and its parameters.</summary>
+    [Parameter, EditorRequired] public Type Page { get; set; } = default!;
+
+    [Parameter] public IDictionary<string, object>? PageParameters { get; set; }
+
+    [Parameter, EditorRequired] public AntiforgeryTokenSet Antiforgery { get; set; } = default!;
+
+    /// <summary>Render only the page, for htmx to swap into the page it has (0022 D4).</summary>
+    [Parameter] public bool Fragment { get; set; }
+
+    // htmx sends the token as a header on every request, forms or not.
+    private string HtmxHeaders => JsonSerializer.Serialize(
+        new Dictionary<string, string?> { [Antiforgery.HeaderName ?? "RequestVerificationToken"] = Antiforgery.RequestToken });
+}

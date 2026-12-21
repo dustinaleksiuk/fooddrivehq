@@ -69,7 +69,7 @@ internal sealed class ClaimMessage(MessagingDbContext db, TimeProvider time, Mes
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
             return new Lease(message.Id, token, message.Attempts,
-                new EmailToSend(message.Id, message.ToAddress, message.Subject, message.Body));
+                new EmailToSend(message.Id, message.ToAddress, message.Subject, message.Body, message.HtmlBody));
         }
     }
 }
