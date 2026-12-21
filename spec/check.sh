@@ -32,7 +32,9 @@ simulate() {
   echo "$out" | sed -n '/^\[ok\]/p; /^Observations:/,/^Use --seed/p'
   local w missing=()
   for w in "${witnesses[@]}"; do
-    if ! echo "$out" | grep -qE "^$w was observed in [1-9][0-9]* trace"; then missing+=("$w"); fi
+    # A here-string, not a pipe: grep -q stops at its first match, and with pipefail an
+    # echo still writing into the closed pipe would fail and count the witness as missing.
+    if ! grep -qE "^$w was observed in [1-9][0-9]* trace" <<<"$out"; then missing+=("$w"); fi
   done
   if [[ ${#missing[@]} -gt 0 ]]; then
     echo "FAIL: $spec witnesses never observed: ${missing[*]}"
