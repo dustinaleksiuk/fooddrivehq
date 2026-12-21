@@ -77,4 +77,4 @@ look good, in HTML.
   An outbox holding rendered HTML makes the open question of outbox retention (PLAN.md) a
   little weightier, not different.
 - Code review checks D7: logic found in a component or endpoint moves into its module.
-- How the pages look (CSS, a design system or none) is not decided here.
+- How the pages look is decided in 0023.
