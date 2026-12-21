@@ -41,12 +41,7 @@ jobs:
           global-json-file: global.json
 
       # The trace replay (0013) generates its traces with Quint; same version as the Specs job.
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - name: Install Quint
-        run: npm install --global @informalsystems/quint@0.35.0
+      - uses: ./.github/actions/install-quint
 
       - name: Restore
         run: dotnet restore
@@ -76,13 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      # Same version as on Dustin's machine (AGENTS.md).
-      - name: Install Quint
-        run: npm install --global @informalsystems/quint@0.35.0
+      - uses: ./.github/actions/install-quint
 
       - name: Check specs
         run: spec/check.sh
