@@ -118,6 +118,20 @@ resource "aws_route53_record" "mx" {
   records = ["1 smtp.google.com"]
 }
 
+# DKIM: Google's public key for signing mail sent from the domain through Gmail.
+locals {
+  google_dkim = "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAm/LuOIppMKvBpLF0cCdAywYQYBKqEvIIy9EKkp8MTfqXYMOFah4La57qVOtYN2CU1vTU5dbwDqPDjaOo8Ry2Vf+5B7lPJbsblhRfxStIbl5po2x/hEn49kQiNgA5s1sq7bkYdAswD182PXJo+V9D/GfvJv30KShVPW4xROSfjqC8P4/vtnVEbjY35/PQpqurVSM3fKSWf6KYFZLCpQAhWfNkF4ja3i8ZwQeqrolh13v1AeBRl7ttrBODKTswjr/PJarxisQMuUPlFXCCcDI0MEnZkw8JePmVuBkCQfrQL8RI3IsRjjnNy40kw9pqV+IymkguvIud2FuWE1eJNNXvYwIDAQAB"
+}
+
+resource "aws_route53_record" "google_dkim" {
+  zone_id = aws_route53_zone.main.zone_id
+  name    = "google._domainkey.citywidefooddrive.org"
+  type    = "TXT"
+  ttl     = 300
+  # Split into 255-character strings, as for Mailjet's key above.
+  records = [join("\"\"", regexall(".{1,255}", local.google_dkim))]
+}
+
 # DMARC: report only for now (p=none); tighten once reports show Mailjet and Google pass.
 resource "aws_route53_record" "dmarc" {
   zone_id = aws_route53_zone.main.zone_id
