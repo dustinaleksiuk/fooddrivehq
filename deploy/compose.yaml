@@ -8,6 +8,10 @@
 #   DATA_DIR           optional, where Postgres data and Caddy certificates live; defaults
 #                      to ./data (on the demo server: the separate data disk, decision 0009)
 #
+# And optionally app.env, also never committed: the app's own settings in .NET's form, such as
+#   Messaging__Smtp__Host=..., Messaging__Smtp__UserName=..., Access__PlatformAdmins__0=...
+# The demo server writes it from Parameter Store at every boot (infra/demo/boot.sh.tftpl).
+#
 # Deploy: docker compose up -d --wait  (fails if a container doesn't become healthy)
 
 name: fooddrivehq
@@ -16,6 +20,9 @@ services:
   app:
     image: ${APP_IMAGE:-ghcr.io/dustinaleksiuk/fooddrivehq:latest}
     restart: unless-stopped
+    env_file:
+      - path: app.env
+        required: false
     environment:
       ConnectionStrings__fooddrivehq: "Host=postgres;Database=fooddrivehq;Username=fooddrivehq;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     depends_on:

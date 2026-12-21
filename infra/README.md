@@ -44,11 +44,38 @@ Decisions 0006 D2 and 0009. What lives where:
 | Compose file, Caddyfile, `boot.sh`, `backup.sh` | `s3://fooddrivehq-demo-258442726655/config/`, copied to `/opt/fooddrivehq` at every boot | everything |
 | Database backups | `s3://fooddrivehq-demo-258442726655/backups/`, one per shutdown, kept 35 days | everything |
 | Postgres password | Parameter Store `/fooddrivehq/demo/postgres-password` | everything |
+| Mailjet keys, platform admins | Parameter Store `/fooddrivehq/demo/mailjet-api-key`, `mailjet-secret-key`, `platform-admins`; made by hand (below) | everything |
 
 **Changing a server file** (`deploy/compose.yaml`, `deploy/Caddyfile`, or the scripts in
 `demo/*.tftpl`): plan and apply `demo/` (this uploads them), then restart the instance.
 Changing the first-boot setup in `main.tf` (packages, systemd units) replaces the instance
 instead; the data volume moves to the new one.
+
+**The app's own settings** come from Parameter Store at every boot: `boot.sh` writes them
+to `/opt/fooddrivehq/app.env`, which only the app container reads. Terraform doesn't make
+these parameters, so the secrets stay out of its state and the emails out of this public
+repo. Make or change them with the CLI (the leading space keeps the command out of bash's
+history if `HISTCONTROL` includes `ignorespace`), then restart the demo ("Stop demo" and
+"Start demo" in the Actions tab); a merge to `main` while it runs also rereads them (CI's
+`update-demo` job reruns the boot service):
+
+```bash
+ aws ssm put-parameter --profile fooddrivehq --region ca-central-1 --overwrite \
+   --name /fooddrivehq/demo/mailjet-api-key --type SecureString --value '<API key>'
+ aws ssm put-parameter --profile fooddrivehq --region ca-central-1 --overwrite \
+   --name /fooddrivehq/demo/mailjet-secret-key --type SecureString --value '<secret key>'
+aws ssm put-parameter --profile fooddrivehq --region ca-central-1 --overwrite \
+  --name /fooddrivehq/demo/platform-admins --type String --value 'you@example.org,other@example.org'
+```
+
+- Mailjet's API key and secret key are its SMTP user name and password (0021 D3); the app
+  sends through `in-v3.mailjet.com:587` with STARTTLS, from `noreply@citywidefooddrive.org`
+  (the domain's records are in `account/`). Without both keys, email is off and codes wait
+  in the outbox.
+- `platform-admins`: the people who may sign in until the Access module exists. Without it
+  nobody can sign in. The app logs a warning for either.
+- Values can't hold spaces, quotes, backslashes or `$`; `boot.sh` stops with an error if one
+  does.
 
 **A shell on the instance:** `aws ssm start-session --target <instance id>` (needs the AWS
 CLI's Session Manager plugin). Without the plugin, run single commands with

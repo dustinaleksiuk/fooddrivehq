@@ -5,6 +5,7 @@
 
 # dotenv files
 .env
+app.env
 
 # Data from running deploy/compose.yaml locally (DATA_DIR defaults to deploy/data)
 deploy/data/
