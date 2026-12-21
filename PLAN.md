@@ -191,20 +191,21 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
         (an HTML body column in `messaging.messages`) and the test that no interactive
         render mode is on, and the daisyUI styling and shared components of 0023.~~
         Merged as #14 (2026-12-21).
-  5. Demo: Mailjet settings in Parameter Store, checked on the demo. Also the demo's platform
-     admins: `Access__PlatformAdmins__0` from Parameter Store into the app's environment
-     (`.env` and `deploy/compose.yaml`); until then nobody can sign in there (the app logs a
-     warning). Over SMTP (0021 D3):
-     `Messaging__Smtp__Host=in-v3.mailjet.com`, port 587, StartTls, API key and secret as
-     user name and password. The domain's Mailjet
-     records (ownership TXT, SPF, DKIM) are in `infra/account`, applied 2026-12-20; still to
-     do: Dustin puts the Mailjet API key and secret into Parameter Store.
+  5. Demo: Mailjet and platform admins, in a pull request (2026-12-21). The Mailjet keys
+     (`/fooddrivehq/demo/mailjet-api-key`, `mailjet-secret-key`, SecureString) and the
+     admins (`platform-admins`, emails separated by commas) are made by hand in Parameter
+     Store, not by Terraform, so secrets stay out of the state and emails out of the repo;
+     `boot.sh` writes them to `app.env`, which only the app container reads
+     (`env_file`, optional). Mailjet over SMTP (0021 D3): `in-v3.mailjet.com`, 587,
+     StartTls. The domain's Mailjet records are in `infra/account`, applied 2026-12-20.
+     Still to do after the merge: Dustin makes the three parameters, `terraform apply` of
+     `infra/demo` (uploads the server files, lets the instance call `GetParameters`), restart
+     the demo, then sign in there with an emailed code.
   6. Migrations as a deploy step and two database users (0018), before the next slice
      (creating food drives, invites and roles, 0017 D11), which brings the first
      per-food-drive tables: a `--migrate` flag; a migration user and an app user in Compose,
      Terraform and Aspire; and a test that fails if the app user owns anything, is a
      superuser or can change the schema.
-Later, a side piece that could run beside the chain: Mailjet in Parameter Store (from 5).
 Google and Microsoft sign-in (Dustin, 2026-12-19): the chain is email codes only. The rule
 (`ProviderSignIn`) is built and replayed in step 3, so the spec and code stay matched; the
 web side (redirects, app registrations, client secrets) waits until more of the app is
