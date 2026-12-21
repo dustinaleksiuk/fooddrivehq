@@ -200,7 +200,7 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      its own Mailjet subaccount (Dustin: keep it separate, since the old and new systems may
      both run this year as a pilot). A subaccount has its own API key and sender list, so the
      domain is validated there too, with the same DNS records (`infra/account`).
-  6. ~~Migrations as a deploy step and two database users (0018).~~ Merged as #18 and rolled
+  6. ~~Migrations as a deploy step and two database users (0018, accepted 2026-12-21).~~ Merged as #18 and rolled
      out to the demo 2026-12-21. One SQL file, `deploy/database-users.sql`, makes the users
      and hands existing tables to the migration user; the demo, the AppHost and the tests all
      run it. Checked on the demo: both grant migrations applied, and the app connects as
