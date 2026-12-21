@@ -131,13 +131,21 @@ resource "aws_vpc_security_group_egress_rule" "all" {
 # account's default SSM key). It is also in the Terraform state, which is encrypted and
 # private (infra/bootstrap). Letters and digits only, so it needs no quoting anywhere.
 
+# Made by hand, never by Terraform (infra/README.md), so their values stay out of the state
+# and out of this public repo; boot.sh leaves a missing one out of the app's settings:
+#   mailjet-api-key, mailjet-secret-key   SecureString, Mailjet's SMTP user name and password
+#   platform-admins                       String, emails separated by commas
+locals {
+  parameter_prefix = "/fooddrivehq/demo"
+}
+
 resource "random_password" "postgres" {
   length  = 32
   special = false
 }
 
 resource "aws_ssm_parameter" "postgres_password" {
-  name  = "/fooddrivehq/demo/postgres-password"
+  name  = "${local.parameter_prefix}/postgres-password"
   type  = "SecureString"
   value = random_password.postgres.result
 }
@@ -270,6 +278,8 @@ locals {
     zone_id            = data.aws_route53_zone.main.zone_id
     site_address       = local.site_address
     password_parameter = aws_ssm_parameter.postgres_password.name
+    parameter_prefix   = local.parameter_prefix
+    smtp_host          = "in-v3.mailjet.com"
     data_dir           = local.data_dir
     bucket             = aws_s3_bucket.demo.id
     # NVMe serial of an EBS volume: its ID without the dash (vol-0abc -> vol0abc).
@@ -334,8 +344,8 @@ resource "aws_iam_role_policy" "instance" {
       {
         Sid      = "ReadDemoSettings"
         Effect   = "Allow"
-        Action   = "ssm:GetParameter"
-        Resource = "arn:aws:ssm:${local.region}:${data.aws_caller_identity.current.account_id}:parameter/fooddrivehq/demo/*"
+        Action   = ["ssm:GetParameter", "ssm:GetParameters"]
+        Resource = "arn:aws:ssm:${local.region}:${data.aws_caller_identity.current.account_id}:parameter${local.parameter_prefix}/*"
       },
       {
         Sid       = "ListServerFilesAndBackups"
