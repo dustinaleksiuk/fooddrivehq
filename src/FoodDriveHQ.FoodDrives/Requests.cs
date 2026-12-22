@@ -74,6 +74,32 @@ internal sealed class Requests(FoodDrivesDbContext db)
         }
     }
 
+    /// <summary>
+    /// A person's own roles, with the food drive they are in. The one place a food drive is looked
+    /// up from the person instead of named by the request (0024, Consequences): only to show it to
+    /// them, never to decide what they may do. The food drive is null if they have no role in one.
+    /// </summary>
+    public async Task<(Actor Actor, FoodDrive? FoodDrive)> OwnAsync(string email, CancellationToken cancellationToken)
+    {
+        email = Emails.Normalize(email);
+        db.ChangeTracker.Clear();
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (transaction.ConfigureAwait(false))
+        {
+            var foodDrive = await db.FoodDrives.AsNoTracking()
+                .SingleOrDefaultAsync(d => db.Users.Any(u => u.Email == email && u.FoodDriveId == d.Id), cancellationToken)
+                .ConfigureAwait(false);
+            if (foodDrive is not null)
+            {
+                await SetFoodDriveAsync(foodDrive.Id, cancellationToken).ConfigureAwait(false);
+            }
+
+            var actor = await Actor.LoadAsync(db, email, foodDrive?.Id, cancellationToken).ConfigureAwait(false);
+            // They may have been removed between the two reads.
+            return (actor, actor.Roles.Count == 0 ? null : foodDrive);
+        }
+    }
+
     private async Task<Outcome> OnFoodDriveAsync(
         string actorEmail, Slug slug, Func<Actor, bool> allowed, Work<FoodDrive>? work, CancellationToken cancellationToken)
     {

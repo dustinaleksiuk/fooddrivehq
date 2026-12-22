@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using FoodDriveHQ.Web;
+using Npgsql;
 
 namespace FoodDriveHQ.Tests.Web;
 
@@ -57,6 +58,45 @@ public sealed partial class SignInPagesTests(RunningApp running)
         Assert.DoesNotContain(SessionCookie.Name, client.Cookies.Keys);
 
         Assert.Equal("/sign-in", (await client.GetAsync("/me")).RedirectTo);
+    }
+
+    [Fact]
+    public async Task SomeoneWithARoleInAFoodDriveSignsInAndSeesItUntilTheyAreRemoved()
+    {
+        // The people page doesn't exist yet, so the role is given in the database.
+        const string Staff = "pages-staff@example.org";
+        await using var database = NpgsqlDataSource.Create(running.ConnectionString);
+        await ExecuteAsync("INSERT INTO fooddrives.food_drives (name, slug, phase) VALUES ('Pages Test Drive', 'pages-test', 'OffSeason')");
+        await ExecuteAsync("INSERT INTO fooddrives.users (email, food_drive_id) SELECT 'pages-staff@example.org', id FROM fooddrives.food_drives WHERE slug = 'pages-test'");
+        await ExecuteAsync("INSERT INTO fooddrives.assignments (user_id, food_drive_id, role, staff_active) SELECT id, food_drive_id, 'Staff', true FROM fooddrives.users WHERE email = 'pages-staff@example.org'");
+
+        using var client = new PageClient(running);
+        await client.GetAsync("/sign-in");
+        await client.PostAsync("/sign-in", new Dictionary<string, string> { ["email"] = Staff });
+        using var mailpit = new Mailpit(running);
+        var email = await mailpit.WaitForEmailToAsync(Staff, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        var signedIn = await client.PostAsync(
+            "/sign-in/code", new Dictionary<string, string> { ["email"] = Staff, ["code"] = DigitsPattern().Match(email.Text).Value });
+        Assert.Equal("/me", signedIn.RedirectTo);
+
+        var me = await client.GetAsync("/me");
+        Assert.Contains("Pages Test Drive", me.Body, StringComparison.Ordinal);
+        Assert.Contains("Call-centre staff", me.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Platform admin", me.Body, StringComparison.Ordinal);
+
+        // Roles are read on every request (0014 D7), so removing the person shows at once.
+        await ExecuteAsync("DELETE FROM fooddrives.assignments WHERE user_id = (SELECT id FROM fooddrives.users WHERE email = 'pages-staff@example.org')");
+        await ExecuteAsync("DELETE FROM fooddrives.users WHERE email = 'pages-staff@example.org'");
+        me = await client.GetAsync("/me");
+        Assert.Equal(HttpStatusCode.OK, me.Status);
+        Assert.DoesNotContain("Pages Test Drive", me.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Call-centre staff", me.Body, StringComparison.Ordinal);
+
+        async Task ExecuteAsync(string sql)
+        {
+            await using var command = database.CreateCommand(sql);
+            Assert.Equal(1, await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+        }
     }
 
     [Fact]

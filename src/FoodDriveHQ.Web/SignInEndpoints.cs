@@ -1,3 +1,4 @@
+using FoodDriveHQ.FoodDrives.Operations;
 using FoodDriveHQ.SignIn;
 using FoodDriveHQ.SignIn.Operations;
 using FoodDriveHQ.Web.Pages;
@@ -89,7 +90,7 @@ internal static class SignInEndpoints
     }
 
     private static async Task<IResult> ShowMeAsync(
-        HttpContext http, UseSession useSession, IOptions<SignInOptions> options, ConfiguredPlatformAdmins platformAdmins)
+        HttpContext http, UseSession useSession, IOptions<SignInOptions> options, ViewOwnRoles viewOwnRoles, CancellationToken cancellationToken)
     {
         var user = await CurrentUserAsync(http, useSession, options.Value).ConfigureAwait(false);
         if (user is null)
@@ -97,8 +98,8 @@ internal static class SignInEndpoints
             return Results.Redirect("/sign-in");
         }
 
-        // Roles are read on every request (0014 D7); for now only platform admin exists.
-        List<string> roles = platformAdmins.IsPlatformAdmin(user.Email) ? ["Platform admin"] : [];
+        // Read on every request, so a change shows at once (0014 D7).
+        var roles = await viewOwnRoles.HandleAsync(user.Email, cancellationToken).ConfigureAwait(false);
         return PageResults.Page<MePage>(http, "You're signed in", new Dictionary<string, object?>
         {
             [nameof(MePage.Email)] = user.Email,

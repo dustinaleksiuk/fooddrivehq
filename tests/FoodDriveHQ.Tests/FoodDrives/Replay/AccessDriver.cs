@@ -12,7 +12,7 @@ namespace FoodDriveHQ.Tests.FoodDrives.Replay;
 ///
 /// <list type="table">
 /// <listheader><term>Spec step</term><description>What the driver does</description></listheader>
-/// <item><term><c>init</c></term><description>Empties the tables; the trace's platform admins are the first ones.</description></item>
+/// <item><term><c>init</c></term><description>Empties the tables, then <see cref="AddFirstPlatformAdmins"/> with the trace's platform admins, as at the app's first start (0024 D6).</description></item>
 /// <item><term><c>CreateFoodDrive((o, g))</c></term><description><see cref="CreateFoodDrive"/> with slug g, named o.</description></item>
 /// <item><term><c>Assign(x)</c>, <c>Unassign(x)</c></term><description><see cref="Assign"/>, <see cref="Unassign"/>: the platform admin method for that role, otherwise the one for a role on x's food drive.</description></item>
 /// <item><term><c>RemoveUser((u, o))</c></term><description><see cref="RemoveUser"/>.</description></item>
@@ -37,7 +37,7 @@ internal sealed class AccessDriver(FoodDrivesTestServices app)
             case "init":
                 await app.ResetAsync(
                     Itf.Set(Itf.Var(state, "s").GetProperty("assignments"))
-                        .Select(a => Itf.Str(a.GetProperty("user")) + AccessAbstraction.Domain),
+                        .Select(a => Typed(Itf.Str(a.GetProperty("user")))),
                     cancellationToken);
                 return "Ok";
 

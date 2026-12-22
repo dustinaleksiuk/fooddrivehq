@@ -186,6 +186,79 @@ public sealed class FoodDrivesOperationsTests(RunningApp running) : IAsyncLifeti
         Assert.Equal(4, outcomes.Count(o => o.Refusal == RefusalReason.SlugTaken));
     }
 
+    [Fact]
+    public async Task TheFirstPlatformAdminsAreAddedOnlyWhileThereAreNone()
+    {
+        // 0024 D6. Emptied first: with none and nothing configured, nobody is added.
+        await app.ResetAsync([], Cancel);
+        Assert.Equal(FirstPlatformAdmins.NobodyConfigured, await FirstAsync());
+        Assert.Equal(FirstPlatformAdmins.Added, await FirstAsync(" Pat@Example.org", Pat, Pam));
+        Assert.Equal(2, await CountAsync("SELECT count(*) FROM fooddrives.platform_admins"));
+
+        // Pam is removed in the app; the next start doesn't bring them back.
+        Assert.True((await app.RunAsync((Unassign o) => o.HandlePlatformAdminAsync(Pat, Pam, Cancel))).IsOk);
+        Assert.Equal(FirstPlatformAdmins.AlreadyThere, await FirstAsync(Pat, Pam, Olive));
+        Assert.Equal(1, await CountAsync("SELECT count(*) FROM fooddrives.users"));
+        Assert.Equal(RefusalReason.NotInvited, (await app.RunAsync((CheckInvited o) => o.HandleAsync(Pam, Cancel))).Refusal);
+    }
+
+    [Fact]
+    public async Task SomeoneInAFoodDriveCanBeAFirstPlatformAdmin()
+    {
+        await AssignAsync(Pat, North, Olive, FoodDriveRole.FoodDriveViewer);
+        await ExecuteAsync("DELETE FROM fooddrives.platform_admins");
+
+        Assert.Equal(FirstPlatformAdmins.Added, await FirstAsync(Olive));
+
+        var own = await OwnRolesAsync(Olive);
+        Assert.True(own.IsPlatformAdmin);
+        Assert.Equal([new OwnRole(FoodDriveRole.FoodDriveViewer, null)], own.Roles);
+    }
+
+    [Fact]
+    public async Task TwoCopiesOfTheAppStartingAtOnceAddOneSetOfPlatformAdmins()
+    {
+        for (var round = 0; round < Rounds; round++)
+        {
+            await app.ResetAsync([], Cancel);
+
+            var results = await Task.WhenAll(FirstAsync(Pat, Pam), FirstAsync(Pam, Pat));
+
+            Assert.Single(results, FirstPlatformAdmins.Added);
+            Assert.Single(results, FirstPlatformAdmins.AlreadyThere);
+            Assert.Equal(2, await CountAsync("SELECT count(*) FROM fooddrives.platform_admins"));
+        }
+    }
+
+    [Fact]
+    public async Task PeopleSeeTheirOwnRolesAndFoodDrive()
+    {
+        await AssignAsync(Pat, North, Olive, FoodDriveRole.Staff);
+        await AssignAsync(Pat, North, Olive, FoodDriveRole.FoodDriveAdmin);
+        await AssignAsync(Pat, South, Ann, FoodDriveRole.Staff);
+        Assert.True((await app.RunAsync((SetStaffActive o) => o.HandleAsync(Pat, South, Ann, false, Cancel))).IsOk);
+
+        var olive = await OwnRolesAsync("Olive@example.org");
+        Assert.False(olive.IsPlatformAdmin);
+        Assert.Equal("North", olive.FoodDriveName);
+        Assert.Equal([new OwnRole(FoodDriveRole.FoodDriveAdmin, null), new OwnRole(FoodDriveRole.Staff, true)], olive.Roles);
+
+        var ann = await OwnRolesAsync(Ann);
+        Assert.Equal("South", ann.FoodDriveName);
+        Assert.Equal([new OwnRole(FoodDriveRole.Staff, false)], ann.Roles);
+
+        var pat = await OwnRolesAsync(Pat);
+        Assert.True(pat.IsPlatformAdmin);
+        Assert.Null(pat.FoodDriveName);
+        Assert.Empty(pat.Roles);
+
+        // Never invited, or removed since they signed in.
+        var pam = await OwnRolesAsync(Pam);
+        Assert.False(pam.IsPlatformAdmin);
+        Assert.Null(pam.FoodDriveName);
+        Assert.Empty(pam.Roles);
+    }
+
     [Theory]
     [InlineData("calgary", true)]
     [InlineData("calgary-2027", true)]
@@ -220,6 +293,11 @@ public sealed class FoodDrivesOperationsTests(RunningApp running) : IAsyncLifeti
 
     private Task<Outcome> AssignAsync(string actor, Slug foodDrive, string person, FoodDriveRole role) =>
         app.RunAsync((Assign o) => o.HandleAsync(actor, foodDrive, person, role, Cancel));
+
+    private Task<FirstPlatformAdmins> FirstAsync(params string[] configured) =>
+        app.RunAsync((AddFirstPlatformAdmins o) => o.HandleAsync(configured, Cancel));
+
+    private Task<OwnRoles> OwnRolesAsync(string person) => app.RunAsync((ViewOwnRoles o) => o.HandleAsync(person, Cancel));
 
     private async Task ExecuteAsync(string sql)
     {

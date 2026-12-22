@@ -1,21 +1,27 @@
-@*
-    Who you are signed in as (0017 D11). Roles come with the Access module; until then the only
-    one is platform admin, from configuration.
-*@
+@using FoodDriveHQ.FoodDrives
+@using FoodDriveHQ.FoodDrives.Operations
+@* Who you are signed in as, and your roles (0017 D11, 0024). *@
 <Card Title="You're signed in">
     <p>Signed in as <strong class="break-all">@Email</strong>.</p>
     <div>
         <h2 class="mb-2 font-semibold">Your roles</h2>
-        @if (Roles.Count == 0)
+        @if (!Roles.IsPlatformAdmin && Roles.Roles.Count == 0)
         {
-            <p>None yet. Someone who runs a food drive can give you one.</p>
+            <p>None. Someone who runs a food drive can give you one.</p>
         }
-        else
+        @if (Roles.IsPlatformAdmin)
         {
             <ul class="flex flex-wrap gap-2">
-                @foreach (var role in Roles)
+                <li class="badge badge-primary badge-soft">Platform admin</li>
+            </ul>
+        }
+        @if (Roles.Roles.Count > 0)
+        {
+            <h3 class="mt-3 mb-2">@Roles.FoodDriveName</h3>
+            <ul class="flex flex-wrap gap-2">
+                @foreach (var role in Roles.Roles)
                 {
-                    <li class="badge badge-primary badge-soft">@role</li>
+                    <li class="badge badge-primary badge-soft">@NameOf(role)</li>
                 }
             </ul>
         }
@@ -28,6 +34,14 @@
 @code {
     [Parameter, EditorRequired] public string Email { get; set; } = "";
 
-    /// <summary>Each role as a person reads it ("Platform admin").</summary>
-    [Parameter, EditorRequired] public IReadOnlyList<string> Roles { get; set; } = [];
+    [Parameter, EditorRequired] public OwnRoles Roles { get; set; } = default!;
+
+    private static string NameOf(OwnRole held) => held switch
+    {
+        { Role: FoodDriveRole.FoodDriveAdmin } => "Food drive admin",
+        { Role: FoodDriveRole.FoodDriveViewer } => "Food drive viewer",
+        { Role: FoodDriveRole.Staff, StaffActive: false } => "Call-centre staff (switched off)",
+        { Role: FoodDriveRole.Staff } => "Call-centre staff",
+        _ => throw new InvalidOperationException($"No name for the role {held.Role}."),
+    };
 }
