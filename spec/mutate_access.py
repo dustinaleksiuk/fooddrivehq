@@ -28,6 +28,7 @@ confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnFoodDrive isolation
 readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined regionCoordConfined
 refusedChangesNothing platformAdminNeverForbidden otherFoodDrivesOnlyForbidden
 revokedLinkRefused onlyInvitedSignIn onlyPlatformAdminsCreateFoodDrives
+slugsUnique slugsOnlyForFoodDrives
 """.split()
 
 # (number, what the mistake is, exact text in access.qnt, replacement, can it be caught?)
@@ -95,7 +96,7 @@ MUTATIONS = [
      "    | CreateFoodDrive(_) => true", "caught"),
     (16, "a food drive admin may create a food drive (nobody holds a role in one not yet created)",
      "    | CreateFoodDrive(_) => governs(st, u, Platform)",
-     "    | CreateFoodDrive(o) => governs(st, u, FoodDriveScope(o))", "equivalent"),
+     "    | CreateFoodDrive(x) => governs(st, u, FoodDriveScope(x._1))", "equivalent"),
     (17, "a region created in a food drive that doesn't exist",
      "    | CreateRegion(x) => liveFoodDrive(st, x._2)",
      "    | CreateRegion(x) => None", "caught"),
@@ -106,6 +107,10 @@ MUTATIONS = [
     (19, "a role given in a food drive that doesn't exist",
      "    | FoodDriveScope(o) => foodDriveLive(st, o)",
      "    | FoodDriveScope(o) => true", "caught"),
+    # Slugs (0024 D3)
+    (20, "two food drives with the same slug",
+     "        if (st.foodDrives.keys().exists(o => foodDriveLive(st, o) and st.slugs.get(o) == x._2)) Some(SlugTaken)",
+     "        if (false) Some(SlugTaken)", "caught"),
 ]
 
 

@@ -4,6 +4,7 @@
 module access_test {
   import access(
     FOOD_DRIVES = Set("fd1", "fd2"),
+    SLUGS = Set("north", "south"),
     REGIONS = Set("r1", "r2", "r3"),
     AREAS = Set("a1", "a2", "a3", "a4"),
     USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),
@@ -28,8 +29,8 @@ module access_test {
   // Both food drives are in an event.
   run setup =
     init
-      .then(actOk("pat", CreateFoodDrive("fd1")))
-      .then(actOk("pat", CreateFoodDrive("fd2")))
+      .then(actOk("pat", CreateFoodDrive(("fd1", "north"))))
+      .then(actOk("pat", CreateFoodDrive(("fd2", "south"))))
       .then(actOk("pat", CreateRegion(("r1", "fd1"))))
       .then(actOk("pat", CreateRegion(("r2", "fd1"))))
       .then(actOk("pat", CreateRegion(("r3", "fd2"))))
@@ -100,10 +101,19 @@ module access_test {
 
   run onlyPlatformAdminCreatesFoodDriveTest =
     init
-      .then(actOk("pat", CreateFoodDrive("fd1")))
+      .then(actOk("pat", CreateFoodDrive(("fd1", "north"))))
       .expect(s.foodDrives.get("fd1") == Live and s.phases.get("fd1") == OffSeason)
       .then(actOk("pat", Assign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
-      .then(act("olive", CreateFoodDrive("fd2"))).expect(refusedWith(Forbidden))
+      .then(act("olive", CreateFoodDrive(("fd2", "south")))).expect(refusedWith(Forbidden))
+
+  // 0024 D3: only a platform admin can learn that a slug is taken.
+  run slugTakenTest =
+    init
+      .then(actOk("pat", CreateFoodDrive(("fd1", "north"))))
+      .expect(s.slugs.get("fd1") == "north")
+      .then(act("pat", CreateFoodDrive(("fd2", "north")))).expect(refusedWith(SlugTaken))
+      .then(act("olive", CreateFoodDrive(("fd2", "north")))).expect(refusedWith(Forbidden))
+      .then(actOk("pat", CreateFoodDrive(("fd2", "south"))))
 
   run uncreatedFoodDriveNotFoundTest =
     init

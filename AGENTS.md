@@ -32,7 +32,8 @@ end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 
 a deploy step, under their own database user), 0019 (.NET 11), 0020 (building and
 smoke-testing the image on a native arm64 runner), 0021 (how the outbox worker runs and
 sends email), 0022 (pages as static Razor components with htmx, HTML emails, no logic
-in the pages) and 0023 (styling with daisyUI) before working.
+in the pages), 0023 (styling with daisyUI) and 0024 (the FoodDrives module, its tables and
+isolation) before working.
 Decisions 0001-0014 say "organization"; it means a food drive. In short:
 
 - **Stack:** C# / ASP.NET Core on .NET 11 (0019; .NET 12 LTS after the September 2027
@@ -46,8 +47,8 @@ Decisions 0001-0014 say "organization"; it means a food drive. In short:
 - **Isolation:** food drives isolated; Postgres row-level security as a second line. Every
   request names its food drive (in the URL); the app never derives it from the user (0014).
 - **Retention:** after a drive keep stats, purge donor personal data, carry routes over.
-- **Shape:** one deployable app in modules that follow the specs (Access, Pickups, Routes,
-  Messaging), each owning its tables. No state in process memory; outbox and jobs in
+- **Shape:** one deployable app in modules (FoodDrives, LatePickups, Routes, SignIn,
+  Messaging; 0024), each owning its tables. No state in process memory; outbox and jobs in
   Postgres; audio in S3.
 - **Code (0016):** one project and one Postgres schema per module; modules talk only by a
   direct call in the same transaction or by an outbox row, never through an event bus; one
@@ -59,11 +60,11 @@ Decisions 0001-0014 say "organization"; it means a food drive. In short:
 
 | Term | Meaning | Rails term |
 |---|---|---|
-| Food drive | The tenant: one drive, running one event at a time (usually yearly). Called "organization" in decisions 0001-0014 | food drive |
+| Food drive | The overall event, in which volunteers deliver flyers and collect food on their routes; also the tenant: one drive, running one event at a time (usually yearly). Called "organization" in decisions 0001-0014 | food drive |
 | Region | Group of areas | stake |
 | Area | Local unit with its own coordinator and drivers | ward |
 | Event | One year's drive: Upcoming, Open, Closed (+ off-season, see 0003) | event |
-| Pickup | A late pickup reported by a donor | pickup |
+| Pickup | A late pickup: food put out late or missed by the volunteers, reported by a donor. Drivers are dispatched to it | pickup |
 | Staff | Call-centre person who assigns pickups to areas | call-centre user |
 | Driver | Collects late pickups in an area via a secret link | driver |
 | Route | A flyer drop and food-collection route run by a family or individual | (none; paper maps) |

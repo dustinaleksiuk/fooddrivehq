@@ -208,8 +208,10 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      Compose file too: an older image ignores `--migrate` and never exits.
   7. Next: creating food drives, invites and roles (0017 D11), which brings the first
      per-food-drive tables and their row-level security.
-     Started 2026-12-21: 0024 proposed (tables, row-level security, URLs, first platform
-     admins, invites, and four pull requests in D7); code waits for Dustin's review of it.
+     Started 2026-12-21: 0024 proposed from Dustin's answers (the FoodDrives module, until
+     then called Access; tables, row-level security, slugs, first platform admins, invites,
+     and four pull requests in D8). `access.qnt` gains slugs and `SlugTaken`. Code waits for
+     his review of both.
 CI installs Quint's evaluator itself since #19 (2026-12-21, `.github/actions/install-quint`):
 Quint's own download goes through GitHub's API and failed at random on its rate limit. When
 upgrading Quint, change the versions and checksum there.
@@ -298,12 +300,15 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
    (D7), and the weekly long run (D8).
    As part of the port, set the Twilio hotline's fallback URL to static TwiML outside the app
    (0007).
+   The port also moves events and their dates from `pickups.qnt` to the FoodDrives module
+   (0024 D1), a spec change to review first.
 5. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
+   Route pages close in Off-season (Dustin, 2026-12-21).
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- Email that Mailjet accepts but doesn't deliver (raised 2026-12-21; settle before invites
-  are built): the outbox's `Sent` means only that Mailjet took the message. On 2026-12-21 it
+- Email that Mailjet accepts but doesn't deliver (raised 2026-12-21; settled for invites by
+  0024 D7: "never signed in" and send again; still open for driver emails): the outbox's `Sent` means only that Mailjet took the message. On 2026-12-21 it
   accepted two sign-in codes and held them, because the sender wasn't validated, and the app
   couldn't know. Someone waiting for a code notices; nobody may notice a lost invite or
   driver email. Should the app take Mailjet's reports of blocked and bounced messages (its
@@ -378,7 +383,7 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
      opt in, or can they hide their phone? Unlike donor data it isn't purged after the
      drive (it carries over with "use again", 0005), so say so in the retention rules.
   5. Export (CSV, printable list) for coordinators who want it offline?
-  Belongs in the Access module; the visibility rule goes into `spec/access.qnt` as a
+  Belongs in the FoodDrives module (0024); the visibility rule goes into `spec/access.qnt` as a
   query with an invariant (no one sees contacts outside the rule; food drives stay
   isolated).
 - **Coordinators assign drivers to late pickups** (0011 D1; not needed today). One more

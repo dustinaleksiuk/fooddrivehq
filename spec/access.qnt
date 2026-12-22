@@ -15,6 +15,8 @@
  *   - a region with live areas can't be deleted (2026-12-13)
  *   - the last platform admin can't be removed (nobody could fix that) (2026-12-13)
  *   - only platform admins create food drives (2026-12-18, decision 0017)
+ *   - a food drive's slug, its name in the URL, is unique and never changes (2026-12-21,
+ *     decision 0024)
  * How someone proves they own an email (Google, Microsoft, emailed code) and sessions are
  * in signin.qnt (0017). Here a user IS their verified email, so signing in grants exactly
  * that email's assignments.
@@ -29,6 +31,7 @@ module access {
   // ------------------------------------------------------------------ identities
 
   type FoodDriveId = str
+  type Slug = str        // names a food drive in the URL (0024 D3); the id stays its key
   type RegionId = str
   type AreaId = str
   type UserId = str      // the user's email: inviting someone creates their user (0005 D5)
@@ -85,7 +88,7 @@ module access {
   // the outcome of every request.
   type Op =
     // food drives (0017 D9): platform admins only; a new food drive starts in Off-season
-    | CreateFoodDrive(FoodDriveId)
+    | CreateFoodDrive((FoodDriveId, Slug))
     // people
     | Assign(Assignment)                 // also how invites happen
     | Unassign(Assignment)
@@ -128,6 +131,7 @@ module access {
     | NotInvited          // signing in with an email that holds no assignment
     | EventAlreadyStarted // starting an event while one is running (Dustin, 2026-12-18)
     | NoEventRunning      // entering Off-season when already in it (Dustin, 2026-12-18)
+    | SlugTaken           // creating a food drive with another one's slug (0024 D3)
 
   // Asking for what is already true (a repeat, a double-click) is Ok and changes nothing.
   type Result = Ok | Refused(Reason)
@@ -136,6 +140,7 @@ module access {
   // ------------------------------------------------------------------ state
 
   const FOOD_DRIVES: Set[FoodDriveId]
+  const SLUGS: Set[Slug]
   const REGIONS: Set[RegionId]
   const AREAS: Set[AreaId]
   const USERS: Set[UserId]
@@ -144,6 +149,7 @@ module access {
 
   type State = {
     foodDrives: FoodDriveId -> Slot,   // never Deleted yet: closing a food drive is backlog
+    slugs: FoodDriveId -> Slug,        // set when created; no operation changes it (0024 D3)
     assignments: Set[Assignment],
     inactiveStaff: Set[(UserId, FoodDriveId)],
     phases: FoodDriveId -> Phase,
@@ -185,6 +191,7 @@ module access {
   // ------------------------------------------------------------------ functional layer
 
   pure val NO_FOOD_DRIVE: FoodDriveId = ""
+  pure val NO_SLUG: Slug = ""
   pure val NO_REGION: RegionId = ""
   pure val NO_AREA: AreaId = ""
 
@@ -330,7 +337,7 @@ module access {
   // the spec (decision 0014), not refused.
 
   pure def expressible(st: State, op: Op): bool = match op {
-    | CreateFoodDrive(o) => st.foodDrives.get(o) == NotCreated
+    | CreateFoodDrive(x) => st.foodDrives.get(x._1) == NotCreated
     | Assign(x) => wellFormed(x)
     | Unassign(x) => wellFormed(x)
     | CreateRegion(x) => st.regions.get(x._1).status == NotCreated
@@ -358,7 +365,9 @@ module access {
     if (foodDriveLive(st, o)) None else Some(NotFound)
 
   pure def stateRefusal(st: State, op: Op): Option[Reason] = match op {
-    | CreateFoodDrive(_) => None
+    | CreateFoodDrive(x) =>
+        if (st.foodDrives.keys().exists(o => foodDriveLive(st, o) and st.slugs.get(o) == x._2)) Some(SlugTaken)
+        else None
     | Assign(x) =>
         if (not(scopeLive(st, x.scope))) Some(NotFound)
         // a user works within one food drive (0001)
@@ -469,7 +478,8 @@ module access {
 
   pure def apply(st: State, op: Op): State = match op {
     // phases start as Off-season (init), so a new food drive has no event yet (0004)
-    | CreateFoodDrive(o) => { ...st, foodDrives: st.foodDrives.set(o, Live) }
+    | CreateFoodDrive(x) => { ...st,
+        foodDrives: st.foodDrives.set(x._1, Live), slugs: st.slugs.set(x._1, x._2) }
     | Assign(x) => { ...st, assignments: st.assignments.union(Set(x)) }
     | Unassign(x) => { ...st,
         assignments: st.assignments.exclude(Set(x)),
@@ -517,7 +527,7 @@ module access {
   // --- facts recorded in the ghost variable
 
   pure def targetFoodDrives(st: State, op: Op): Set[FoodDriveId] = match op {
-    | CreateFoodDrive(o) => Set(o)
+    | CreateFoodDrive(x) => Set(x._1)
     | Assign(x) => Set(scopeFoodDrive(st, x.scope)).exclude(Set(NO_FOOD_DRIVE))
     | Unassign(x) => Set(scopeFoodDrive(st, x.scope)).exclude(Set(NO_FOOD_DRIVE))
     | SetStaffActive(x) => Set(x._2)
@@ -585,6 +595,7 @@ module access {
   action init = all {
     s' = {
       foodDrives: FOOD_DRIVES.mapBy(_ => NotCreated),
+      slugs: FOOD_DRIVES.mapBy(_ => NO_SLUG),
       assignments: PLATFORM_ADMINS.map(u => { user: u, role: PlatformAdmin, scope: Platform }),
       inactiveStaff: Set(),
       phases: FOOD_DRIVES.mapBy(_ => OffSeason),
@@ -710,7 +721,8 @@ module access {
   }
 
   action requests(ahead: bool): bool = any {
-    { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  request(u, CreateFoodDrive(o), ahead) },
+    { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  nondet g = SLUGS.oneOf()
+      request(u, CreateFoodDrive((o, g)), ahead) },
     { nondet u = actors.oneOf()  nondet x = ALL_ASSIGNMENTS.oneOf()  request(u, Assign(x), ahead) },
     { nondet u = actors.oneOf()  nondet x = s.assignments.oneOf()  request(u, Unassign(x), ahead) },
     { nondet u = actors.oneOf()  nondet u2 = USERS.oneOf()  nondet o = FOOD_DRIVES.oneOf()
@@ -766,6 +778,15 @@ module access {
 
   // There is always someone who can fix things.
   val platformAdminExists = platformAdmins(s).size() >= 1
+
+  // A slug in the URL names one food drive (0024 D3).
+  val slugsUnique = tuples(FOOD_DRIVES, FOOD_DRIVES).forall(p =>
+    (p._1 != p._2 and foodDriveLive(s, p._1) and foodDriveLive(s, p._2)) implies
+      s.slugs.get(p._1) != s.slugs.get(p._2))
+
+  // Every food drive that exists has a slug, and only those.
+  val slugsOnlyForFoodDrives = FOOD_DRIVES.forall(o =>
+    if (foodDriveLive(s, o)) SLUGS.contains(s.slugs.get(o)) else s.slugs.get(o) == NO_SLUG)
 
   // Nothing live points at a region or area that isn't live.
   val structureConsistent = and {
@@ -986,6 +1007,7 @@ module access {
   val wNotInvited = lastResult == Refused(NotInvited)
   val wEventAlreadyStarted = lastResult == Refused(EventAlreadyStarted)
   val wNoEventRunning = lastResult == Refused(NoEventRunning)
+  val wSlugTaken = lastResult == Refused(SlugTaken)
   // Forbidden for someone in another food drive, and for someone with no role at all
   val wForbiddenOtherFoodDrive = wForbidden and lastRequest(rec =>
     rec.actorFoodDrives != Set() and not(rec.targetFoodDrives.subseteq(rec.actorFoodDrives)))
@@ -1026,6 +1048,7 @@ module access {
 module access_small {
   import access(
     FOOD_DRIVES = Set("fd1", "fd2"),
+    SLUGS = Set("north", "south"),
     REGIONS = Set("r1", "r2", "r3"),
     AREAS = Set("a1", "a2", "a3", "a4"),
     USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),
@@ -1035,11 +1058,12 @@ module access_small {
 }
 
 // Only people and roles: no regions, areas or drivers, so their operations never occur
-// (0024 D7). The same rules as access_small; the Access module replays its traces until it
-// has regions, areas and drivers.
+// (0024 D8). The same rules as access_small; the FoodDrives module replays its traces until
+// it has regions, areas and drivers.
 module access_people {
   import access(
     FOOD_DRIVES = Set("fd1", "fd2"),
+    SLUGS = Set("north", "south"),
     REGIONS = Set(),
     AREAS = Set(),
     USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),

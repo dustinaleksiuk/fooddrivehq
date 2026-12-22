@@ -15,7 +15,7 @@ module.
 | `src/FoodDriveHQ.AppHost` | Aspire, local development only (0006). |
 | `tests/FoodDriveHQ.Tests` | All tests. Sees modules' internals (`InternalsVisibleTo`). |
 
-Later modules follow the same pattern: `FoodDriveHQ.Access`, `FoodDriveHQ.Pickups`,
+Later modules follow the same pattern: `FoodDriveHQ.FoodDrives`, `FoodDriveHQ.LatePickups`,
 `FoodDriveHQ.Routes`.
 
 Where two modules meet, the app wires them: sign-in declares `ISignInCodeOutbox`, and
@@ -31,7 +31,7 @@ src/FoodDriveHQ.Web/
   SignInEndpoints.cs     one endpoint per page or form; each calls one operation and picks a page
   PageResults.cs         Page<TPage>(...): the page inside Shell, or the page alone for htmx
   SessionCookie.cs       the session cookie (0017 D7)
-  PlatformAdmins.cs      platform admins from configuration, until Access exists (0017 D9)
+  PlatformAdmins.cs      platform admins from configuration, until FoodDrives exists (0017 D9)
   EmailInput.cs          checks a typed email before a module sees it
   EmailRenderer.cs       renders an email's HTML component (HtmlRenderer)
   SignInCodeOutbox.cs    sign-in's code email, text and HTML, into the outbox
@@ -76,7 +76,7 @@ written out whole (`"btn btn-primary"`, never `"btn-" + kind`).
 
 ### Signing in locally
 
-Only platform admins can sign in until Access exists. Set yours once, then run the AppHost; the
+Only platform admins can sign in until FoodDrives exists. Set yours once, then run the AppHost; the
 code email lands in Mailpit (linked from the Aspire dashboard):
 
 ```bash
@@ -160,8 +160,8 @@ and a new module's first migration grants the schema:
 
 ```csharp
 migrationBuilder.Sql("""
-    GRANT USAGE ON SCHEMA access TO fooddrivehq_app;
-    GRANT SELECT, INSERT, UPDATE, DELETE ON access.food_drives TO fooddrivehq_app;
+    GRANT USAGE ON SCHEMA fooddrives TO fooddrivehq_app;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON fooddrives.food_drives TO fooddrivehq_app;
     """);
 ```
 
