@@ -9,20 +9,22 @@ changing code; never edit a spec to match broken code.**
 | `pickups_test.qnt` | Scenario tests for `pickups.qnt` |
 | `access.qnt` | Roles, scopes, isolation, drivers and their links, carry-over (decisions 0001, 0005, 0010) |
 | `access_test.qnt` | Scenario tests for `access.qnt` |
+| `routes.qnt` | Routes: imports and their versions, loans to groups, route volunteers and their links (decision 0026) |
+| `routes_test.qnt` | Scenario tests for `routes.qnt` |
 | `signin.qnt` | Signing in: emailed codes, Google and Microsoft, sessions (decision 0017) |
 | `signin_test.qnt` | Scenario tests for `signin.qnt` |
 | `messaging.qnt` | Outgoing messages: the outbox, workers, retries, expiry (decisions 0007 D4, 0012) |
 | `messaging_test.qnt` | Scenario tests for `messaging.qnt` |
 | `legacy/` | Model of the current Rails app, kept as a reference baseline (see its README) |
 
-Planned: `routes.qnt` (routes and missed-food notifications). The phase model is in
-`pickups.qnt` (0011 D7); it may move to a shared module when routes need it.
+The phase model is in `pickups.qnt` (0011 D7). `access.qnt` and `routes.qnt` only tell
+Off-season from the rest.
 
 ## Running
 
 ```bash
 spec/check.sh                  # every spec (about 8 minutes, mostly pickups.qnt)
-spec/check.sh signin access    # only those: pickups, access, signin, messaging, legacy
+spec/check.sh signin access    # only those: pickups, access, routes, signin, messaging, legacy
 ```
 
 For each spec it runs `quint typecheck`, the scenario tests and a random simulation with
@@ -62,7 +64,7 @@ state rule (such a date never fires, the same as clearing it); the scenario test
 - Addresses beyond "has an address", duplicate detection, recordings, message text, emails,
   dashboards, phone configuration and what callers hear in each phase (0004 D3), the
   stats freeze, the warning when a manual move would be undone by a date.
-- Routes and notifications (→ `routes.qnt`).
+- Routes (→ `routes.qnt`) and texts to route volunteers (not specified yet).
 
 ## What `access.qnt` covers
 
@@ -142,10 +144,13 @@ Seeing people and food drives (2026-12-22, 0025): `ViewPeople` at any level you 
 the first, the new `onlyPlatformAdminsSeeAllFoodDrives` the second; mutations 25 to 27 all
 caught. Mutation 22 depends on a rare state, so 3000 traces can miss it; run it again.
 
-Last run (2026-12-22, Quint 0.35.0): 75 tests passing; 10000 traces of 50 steps, no
-violation (about a minute); every witness reached, lowest `wAreaCoordDeletesDriver` at 0.08% and
-`wNotTakingPart` at 0.09%. At 5000 traces these were reached only a few
-times, hence 10000.
+Last run (2026-12-22, Quint 0.35.0, with groups): 80 tests passing; 15000 traces of 50 steps, no
+violation (about 2 minutes); every witness reached, lowest `wAreaCoordDeletesDriver` at 0.07% and
+`wNotTakingPart` at 0.11%. In 10000 traces the second was reached only 5 times, hence 15000.
+
+Groups (2026-12-22, 0026 D2): a region's groups and their coordinators (`CreateGroup`,
+`DeleteGroup`, `ViewGroup`); a region with groups can't be deleted (`RegionHasGroups`). What a
+group borrows is in `routes.qnt`. Mutations 28 to 32.
 
 Simulation note: requests always happen now, and random ones are mostly refused, so `step`
 draws two thirds of its steps from requests that go ahead and one third from requests of
@@ -167,6 +172,32 @@ choices of a disabled step.
 - UI-only items: the driver cleanup list, "use again" buttons, the duplicate-driver warning
   within an area, the review list of carried-over area coordinators (0010 D5), the
   "already confirmed" page.
+
+## What `routes.qnt` covers
+
+- Importing routes, as the whole set or only some of them; every import kept as a version of
+  all live routes; going back to a version and forward again; deleting old versions. An import
+  or a revert never touches the volunteer, link or loan of a route that stays.
+- Lending a route to a group: who may lend, who gives a lent route out, that the home area still
+  sees it, that a loan lasts across years and changes only while nobody has the route. Deleting a
+  group clears its routes' volunteers or keeps them, as chosen.
+- Giving a route to a volunteer, taking it back, replacing the link; links end at Off-season;
+  the previous volunteer is remembered. Opening a link shows its one route.
+- Outcomes as in `access.qnt`. Who coordinates what is fixed by constants here. Cross-checks on
+  who did what (`giveOutConfined`, `regionConfined` and others) are written independently of
+  `allowed`.
+- Mutation check: `python3 spec/mutate_routes.py`, 24 mistakes, all caught (2026-12-22).
+- Last run (2026-12-22, Quint 0.35.0): 17 tests passing; 5000 traces of 40 steps, no violation;
+  every witness reached, lowest `wLoanNeedsFreeRoute` at 0.3%.
+
+## What `routes.qnt` does NOT cover
+
+- Boundaries: a route's shape is a version number, and its home area is given. Working out the
+  area, reading the file, the field mapping and the preview are covered by ordinary tests.
+- Texts and opt-in, emailing links, missed food, drop-off locations, finding a route by address.
+- Several food drives and changing roles (`access.qnt`). It takes "a group was deleted" and "the
+  event started or ended" as steps that module triggers. Deleting a region or area isn't
+  modelled: its routes need a new home area, from the next import.
 
 ## What `signin.qnt` covers
 

@@ -7,7 +7,8 @@ module access_test {
     SLUGS = Set("north", "south"),
     REGIONS = Set("r1", "r2", "r3"),
     AREAS = Set("a1", "a2", "a3", "a4"),
-    USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),
+    GROUPS = Set("g1", "g2"),
+    USERS = Set("pat", "olive", "rita", "ann", "vic", "sam", "gus"),
     DRIVERS = Set("dana", "eli", "fay"),
     PLATFORM_ADMINS = Set("pat")
   ).* from "./access"
@@ -482,6 +483,47 @@ module access_test {
       .then(act("ann", SendConfirmations("a1"))).expect(okUnchanged)
       .then(actOk("olive", EnterOffSeason("fd1")))
       .then(act("olive", EnterOffSeason("fd1"))).expect(refusedWith(NoEventRunning))
+
+  // --- Groups (0026)
+
+  // g1 in r1 (rita's region), coordinated by gus.
+  run withGroup =
+    setup
+      .then(actOk("rita", CreateGroup(("g1", "r1"))))
+      .then(actOk("rita", Assign(asg("gus", GroupCoordinator, GroupScope("g1")))))
+
+  run groupCoordSeesOnlyTheirGroupTest =
+    withGroup
+      .then(actOk("rita", CreateGroup(("g2", "r1"))))
+      .then(actOk("gus", ViewGroup("g1")))
+      .then(act("gus", ViewGroup("g2"))).expect(refusedWith(Forbidden))
+      .then(act("gus", ViewArea("a1"))).expect(refusedWith(Forbidden))
+      .then(act("gus", AddDriver(("dana", "a1")))).expect(refusedWith(Forbidden))
+      .then(act("gus", DeleteGroup("g1"))).expect(refusedWith(Forbidden))
+
+  run areaCoordDoesNotSeeGroupsTest =
+    withGroup.then(act("ann", ViewGroup("g1"))).expect(refusedWith(Forbidden))
+
+  run groupsAreMadeInOwnRegionTest =
+    setup
+      .then(act("rita", CreateGroup(("g1", "r2")))).expect(refusedWith(Forbidden))
+      .then(act("ann", CreateGroup(("g1", "r1")))).expect(refusedWith(Forbidden))
+      .then(actOk("olive", CreateGroup(("g1", "r2"))))
+      .then(act("rita", Assign(asg("gus", GroupCoordinator, GroupScope("g1"))))).expect(refusedWith(Forbidden))
+
+  run deletingGroupEndsItsCoordinatorsTest =
+    withGroup
+      .then(actOk("rita", DeleteGroup("g1")))
+      .expect(rolesOf(s, "gus") == Set())
+      .then(act("rita", ViewGroup("g1"))).expect(refusedWith(NotFound))
+
+  run regionWithGroupsStaysTest =
+    withGroup
+      .then(actOk("rita", DeleteArea("a1")))
+      .then(actOk("rita", DeleteArea("a2")))
+      .then(act("olive", DeleteRegion("r1"))).expect(refusedWith(RegionHasGroups))
+      .then(actOk("rita", DeleteGroup("g1")))
+      .then(actOk("olive", DeleteRegion("r1")))
 
   // --- Signing in and secret links
 

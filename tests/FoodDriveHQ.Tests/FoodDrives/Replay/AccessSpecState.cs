@@ -23,7 +23,7 @@ internal sealed record AccessSpecState(
     public static AccessSpecState FromTrace(JsonElement s)
     {
         // The people-only instance has none of these; the module can't show them yet (0024 D9).
-        foreach (var later in new[] { "regions", "areas", "drivers" })
+        foreach (var later in new[] { "regions", "areas", "groups", "drivers" })
         {
             if (Itf.Map(s.GetProperty(later)).Any())
             {
