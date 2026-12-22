@@ -11,8 +11,7 @@ public sealed class RunningApp : IAsyncLifetime
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
 
-    /// <summary>The platform admins the app is started with (0017 D9): the only people who can
-    /// sign in. Each test that asks for a code has its own, since a new code cancels the
+    /// <summary>The first platform admins the app is started with (0024 D6). Each test that asks for a code has its own, since a new code cancels the
     /// address's earlier one (0017 D3).</summary>
     public static readonly IReadOnlyList<string> PlatformAdmins =
         ["browser-js@example.org", "browser-no-js@example.org", "pages@example.org", "pages-invited@example.org"];

@@ -1,3 +1,4 @@
+using FoodDriveHQ.FoodDrives;
 using FoodDriveHQ.Messaging;
 using FoodDriveHQ.SignIn;
 using FoodDriveHQ.Web;
@@ -34,13 +35,15 @@ builder.Services.AddScoped(provider => provider.GetRequiredService<NpgsqlDataSou
 builder.Services.AddSignInModule(builder.Configuration);
 builder.Services.AddScoped<ISignInCodeOutbox, SignInCodeOutbox>();
 
-// Platform admins from configuration (0017 D9); until Access exists, the only people invited.
+// Food drives, their people and roles (0024). Whoever holds a role may sign in (0014 D7).
+builder.Services.AddFoodDrivesModule();
+builder.Services.AddScoped<IInvitedEmails, InvitedEmails>();
+
+// The first platform admins, from configuration (0024 D6).
 builder.Services.AddOptions<AccessOptions>()
     .Bind(builder.Configuration.GetSection(AccessOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<AccessOptions>, AccessOptionsValidator>();
-builder.Services.AddSingleton<ConfiguredPlatformAdmins>();
-builder.Services.AddSingleton<IInvitedEmails>(p => p.GetRequiredService<ConfiguredPlatformAdmins>());
 
 // The outbox, and its worker sending email (Mailpit locally; Messaging:Smtp settings).
 builder.Services.AddMessagingModule(builder.Configuration);
@@ -71,10 +74,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 var app = builder.Build();
 
-if (app.Services.GetRequiredService<ConfiguredPlatformAdmins>().Count == 0)
-{
-    Log.NoPlatformAdmins(app.Logger);
-}
+// Before the first request, so a new installation has someone who can sign in. It needs the
+// database: if that is down the app stops here, and Compose starts it again.
+await app.AddFirstPlatformAdminsAsync().ConfigureAwait(false);
 
 app.UseForwardedHeaders();
 app.MapDefaultEndpoints();

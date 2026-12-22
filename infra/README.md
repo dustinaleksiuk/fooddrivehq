@@ -72,8 +72,10 @@ aws ssm put-parameter --profile fooddrivehq --region ca-central-1 --overwrite \
   sends through `in-v3.mailjet.com:587` with STARTTLS, from `noreply@citywidefooddrive.org`
   (the domain's records are in `account/`). Without both keys, email is off and codes wait
   in the outbox.
-- `platform-admins`: the people who may sign in until the Access module exists. Without it
-  nobody can sign in. The app logs a warning for either.
+- `platform-admins`: the first platform admins. The app adds them when it starts and finds none
+  in the database, and ignores the setting from then on (0024 D6), so changing it later does
+  nothing. With none in either place nobody can create a food drive. The app logs a warning
+  for either.
 - Values can't hold spaces, quotes, backslashes or `$`; `boot.sh` stops with an error if one
   does.
 

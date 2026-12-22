@@ -10,7 +10,7 @@ module.
 |---|---|
 | `src/FoodDriveHQ.Web` | The app: startup, pages, htmx endpoints, webhooks, emails' HTML. Calls modules' public APIs only. |
 | `src/FoodDriveHQ.SignIn` | The sign-in module (`spec/signin.qnt`, 0017). |
-| `src/FoodDriveHQ.FoodDrives` | Food drives, their people and roles, who may do what (`spec/access.qnt`, 0024). Not used by the app yet, only migrated. |
+| `src/FoodDriveHQ.FoodDrives` | Food drives, their people and roles, who may do what (`spec/access.qnt`, 0024). The app asks it who may sign in and what roles they have; its pages come next. |
 | `src/FoodDriveHQ.Messaging` | The outbox, its worker and the email sender (`spec/messaging.qnt`, 0012, 0021). |
 | `src/FoodDriveHQ.ServiceDefaults` | Health checks, telemetry, the container health probe. |
 | `src/FoodDriveHQ.AppHost` | Aspire, local development only (0006). |
@@ -31,7 +31,8 @@ src/FoodDriveHQ.Web/
   SignInEndpoints.cs     one endpoint per page or form; each calls one operation and picks a page
   PageResults.cs         Page<TPage>(...): the page inside Shell, or the page alone for htmx
   SessionCookie.cs       the session cookie (0017 D7)
-  PlatformAdmins.cs      platform admins from configuration, until FoodDrives exists (0017 D9)
+  PlatformAdmins.cs      the first platform admins, from configuration, added at startup (0024 D6)
+  InvitedEmails.cs       answers sign-in's "is this email invited?" with FoodDrives' CheckInvited
   EmailInput.cs          checks a typed email before a module sees it
   EmailRenderer.cs       renders an email's HTML component (HtmlRenderer)
   SignInCodeOutbox.cs    sign-in's code email, text and HTML, into the outbox
@@ -76,8 +77,9 @@ written out whole (`"btn btn-primary"`, never `"btn-" + kind`).
 
 ### Signing in locally
 
-Only platform admins can sign in until FoodDrives exists. Set yours once, then run the AppHost; the
-code email lands in Mailpit (linked from the Aspire dashboard):
+Only people with a role can sign in. Make yourself the first platform admin once, then run the
+AppHost; the code email lands in Mailpit (linked from the Aspire dashboard). The setting counts only
+while the database has no platform admins (0024 D6), so changing it later does nothing:
 
 ```bash
 dotnet user-secrets set "Access:PlatformAdmins:0" "you@example.org" --project src/FoodDriveHQ.AppHost
@@ -121,6 +123,8 @@ src/FoodDriveHQ.SignIn/
   picks the item (oldest ready, leases that ran out). Both share their query.
 - Operations that only the module itself runs are `internal`: Messaging's worker steps
   (claim, send, record, ...) are called by its worker and the tests, never by the app.
+- A read that answers a page and isn't a spec step (FoodDrives' `ViewOwnRoles`) is an operation
+  class too. It returns its value instead of an `Outcome` when there is nothing to refuse.
 - Everything is `internal` unless another project needs it. The public API is what the app's
   startup and other modules call.
 - Settings live in a configuration section named after the module (`SignIn`), except the first

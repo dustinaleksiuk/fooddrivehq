@@ -1,5 +1,6 @@
 using FoodDriveHQ.FoodDrives;
 using FoodDriveHQ.FoodDrives.Data;
+using FoodDriveHQ.FoodDrives.Operations;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -42,19 +43,15 @@ internal sealed class FoodDrivesTestServices : IAsyncDisposable
         return new FoodDrivesTestServices(NpgsqlDataSource.Create(database.Owner), appDataSource, services);
     }
 
-    /// <summary>Empties the tables and starts with these platform admins (the spec's <c>init</c>).</summary>
+    /// <summary>Empties the tables and starts the app with these platform admins configured (the
+    /// spec's <c>init</c>, 0024 D6).</summary>
     public async Task ResetAsync(IEnumerable<string> platformAdmins, CancellationToken cancellationToken)
     {
         await using var command = DataSource.CreateCommand("""
             TRUNCATE fooddrives.assignments, fooddrives.platform_admins, fooddrives.users, fooddrives.food_drives RESTART IDENTITY;
             """);
         await command.ExecuteNonQueryAsync(cancellationToken);
-        await using var seed = DataSource.CreateCommand("""
-            WITH added AS (INSERT INTO fooddrives.users (email) SELECT unnest($1::text[]) RETURNING id)
-            INSERT INTO fooddrives.platform_admins (user_id) SELECT id FROM added
-            """);
-        seed.Parameters.Add(new NpgsqlParameter { Value = platformAdmins.ToArray() });
-        await seed.ExecuteNonQueryAsync(cancellationToken);
+        await RunAsync((AddFirstPlatformAdmins o) => o.HandleAsync(platformAdmins, cancellationToken));
     }
 
     /// <summary>Runs one operation in a scope of its own, as a web request would.</summary>

@@ -214,13 +214,16 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      person (`RemoveUser`, `LastRole`): 69 tests. The code follows as the four pull requests
      of 0024 D9. Merged as #20 (2026-12-21). The first is split in two (Dustin 2026-12-21:
      split when it gets big):
-     a. The module with its tables, row-level security, the operations on food drives, roles
-        and staff, and the replay of `access_people` traces. In a pull request (2026-12-21).
-        The app only migrates it; nothing calls it yet. The traces do include `openLink` and
+     a. ~~The module with its tables, row-level security, the operations on food drives, roles
+        and staff, and the replay of `access_people` traces.~~ Merged as #21 (2026-12-22).
+        The traces do include `openLink` and
         `driverConfirms` (0024 D9 says they don't): with no drivers the spec refuses every
         token, so the replay checks that and doesn't call the app.
-     b. **Next:** the first platform admins at startup (0024 D6), and sign-in and the "me" page
-        reading real roles; `ConfiguredPlatformAdmins` goes away.
+     b. The first platform admins at startup (0024 D6), and sign-in and the "me" page reading
+        real roles; `ConfiguredPlatformAdmins` is gone. In a pull request (2026-12-22). From its
+        first start on the demo, the `platform-admins` parameter no longer has any effect there.
+     c. **Next:** D9's second pull request, the pages to create a food drive and to see, add and
+        remove its people.
      In D9's second pull request (the people page), consider a "change role" action that gives
      the new role and removes the old one.
 CI installs Quint's evaluator itself since #19 (2026-12-21, `.github/actions/install-quint`):

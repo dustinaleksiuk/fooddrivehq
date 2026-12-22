@@ -33,6 +33,8 @@ public static class FoodDrivesModule
         services.AddScoped(p => new ViewStats(Requests(p)));
         services.AddScoped(p => new UseCallCentre(Requests(p)));
         services.AddScoped(p => new CheckInvited(Db(p)));
+        services.AddScoped(p => new AddFirstPlatformAdmins(Db(p)));
+        services.AddScoped(p => new ViewOwnRoles(Requests(p)));
 
         return services;
 
