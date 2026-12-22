@@ -1,6 +1,6 @@
 # 0018: Migrations run as a deploy step, under their own database user
 
-Date: 2026-12-19. Status: proposed. D2 and D3 completed when it was built, 2026-12-21 (how the
+Date: 2026-12-19. Status: accepted (2026-12-21). D2 and D3 completed when it was built, 2026-12-21 (how the
 two users are made).
 Settles how database migrations reach the demo and production (0016 D8 chose EF Core
 migrations but not when they run).

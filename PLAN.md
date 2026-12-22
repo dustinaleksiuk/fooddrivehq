@@ -200,14 +200,25 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      its own Mailjet subaccount (Dustin: keep it separate, since the old and new systems may
      both run this year as a pilot). A subaccount has its own API key and sender list, so the
      domain is validated there too, with the same DNS records (`infra/account`).
-  6. In a pull request (2026-12-21): migrations as a deploy step and two database users
-     (0018). One SQL file, `deploy/database-users.sql`, makes the users and hands the demo's
-     existing tables to the migration user; the demo, the AppHost and the tests all run it.
-     After the merge, in this order: wait for CI to push the image, `terraform apply` of
-     `infra/demo`, then stop and start the demo. Not the other way round: an image from before
-     this change ignores `--migrate` and never exits, so the demo wouldn't start.
-     Next: creating food drives, invites and roles (0017 D11), which brings the first
+  6. ~~Migrations as a deploy step and two database users (0018, accepted 2026-12-21).~~ Merged as #18 and rolled
+     out to the demo 2026-12-21. One SQL file, `deploy/database-users.sql`, makes the users
+     and hands existing tables to the migration user; the demo, the AppHost and the tests all
+     run it. Checked on the demo: both grant migrations applied, and the app connects as
+     `fooddrivehq_app`, which owns nothing. Rolling the demo back past #18 needs the old
+     Compose file too: an older image ignores `--migrate` and never exits.
+  7. Next: creating food drives, invites and roles (0017 D11), which brings the first
      per-food-drive tables and their row-level security.
+     Design done 2026-12-21, in a pull request of its own: 0024 accepted (the FoodDrives
+     module, until then called Access; tables, row-level security, slugs, removing people,
+     first platform admins, invites). `access.qnt` gained slugs (`SlugTaken`) and removing a
+     person (`RemoveUser`, `LastRole`): 69 tests. The code follows as the four pull requests
+     of 0024 D9. **Next: the first**, the module with its tables, row-level security, the
+     operations on food drives, roles and staff, and the replay of `access_people` traces;
+     sign-in and the "me" page then read real roles. In the second (the people page),
+     consider a "change role" action that gives the new role and removes the old one.
+CI installs Quint's evaluator itself since #19 (2026-12-21, `.github/actions/install-quint`):
+Quint's own download goes through GitHub's API and failed at random on its rate limit. When
+upgrading Quint, change the versions and checksum there.
 Google and Microsoft sign-in (Dustin, 2026-12-19): the chain is email codes only. The rule
 (`ProviderSignIn`) is built and replayed in step 3, so the spec and code stay matched; the
 web side (redirects, app registrations, client secrets) waits until more of the app is
@@ -293,12 +304,15 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
    (D7), and the weekly long run (D8).
    As part of the port, set the Twilio hotline's fallback URL to static TwiML outside the app
    (0007).
+   The port also moves events and their dates from `pickups.qnt` to the FoodDrives module
+   (0024 D1), a spec change to review first.
 5. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
+   Route pages close in Off-season (Dustin, 2026-12-21).
 
 ## Open questions (ask Dustin; don't decide alone)
 
-- Email that Mailjet accepts but doesn't deliver (raised 2026-12-21; settle before invites
-  are built): the outbox's `Sent` means only that Mailjet took the message. On 2026-12-21 it
+- Email that Mailjet accepts but doesn't deliver (raised 2026-12-21; settled for invites by
+  0024 D8: "never signed in" and send again; still open for driver emails): the outbox's `Sent` means only that Mailjet took the message. On 2026-12-21 it
   accepted two sign-in codes and held them, because the sender wasn't validated, and the app
   couldn't know. Someone waiting for a code notices; nobody may notice a lost invite or
   driver email. Should the app take Mailjet's reports of blocked and bounced messages (its
@@ -373,7 +387,7 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
      opt in, or can they hide their phone? Unlike donor data it isn't purged after the
      drive (it carries over with "use again", 0005), so say so in the retention rules.
   5. Export (CSV, printable list) for coordinators who want it offline?
-  Belongs in the Access module; the visibility rule goes into `spec/access.qnt` as a
+  Belongs in the FoodDrives module (0024); the visibility rule goes into `spec/access.qnt` as a
   query with an invariant (no one sees contacts outside the rule; food drives stay
   isolated).
 - **Coordinators assign drivers to late pickups** (0011 D1; not needed today). One more
