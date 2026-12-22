@@ -32,8 +32,8 @@ end at Off-season), 0011 (late pickups: dispatch, test pickups, phase details), 
 a deploy step, under their own database user), 0019 (.NET 11), 0020 (building and
 smoke-testing the image on a native arm64 runner), 0021 (how the outbox worker runs and
 sends email), 0022 (pages as static Razor components with htmx, HTML emails, no logic
-in the pages), 0023 (styling with daisyUI) and 0024 (the FoodDrives module, its tables and
-isolation) before working.
+in the pages), 0023 (styling with daisyUI), 0024 (the FoodDrives module, its tables and
+isolation) and 0025 (who sees people and food drives) before working.
 Decisions 0001-0014 say "organization"; it means a food drive. In short:
 
 - **Stack:** C# / ASP.NET Core on .NET 11 (0019; .NET 12 LTS after the September 2027

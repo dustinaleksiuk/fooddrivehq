@@ -206,6 +206,46 @@ module access_test {
   run staffSeeNoStatsTest =
     setup.then(act("sam", ViewStats(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
 
+  // --- Seeing people, and the platform's food drives (0025)
+
+  run foodDriveAdminSeesPeopleAtEveryLevelTest =
+    setup
+      .then(actOk("olive", ViewPeople(FoodDriveScope("fd1"))))
+      .then(actOk("olive", ViewPeople(RegionScope("r2"))))
+      .then(actOk("olive", ViewPeople(AreaScope("a1"))))
+      .then(act("olive", ViewPeople(FoodDriveScope("fd2")))).expect(refusedWith(Forbidden))
+
+  run regionCoordSeesOwnRegionPeopleTest =
+    setup
+      .then(actOk("rita", ViewPeople(RegionScope("r1"))))
+      .then(actOk("rita", ViewPeople(AreaScope("a2"))))
+      .then(act("rita", ViewPeople(RegionScope("r2")))).expect(refusedWith(Forbidden))
+      .then(act("rita", ViewPeople(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
+
+  run areaCoordSeesOwnAreaPeopleTest =
+    setup
+      .then(actOk("ann", ViewPeople(AreaScope("a1"))))
+      .then(act("ann", ViewPeople(AreaScope("a2")))).expect(refusedWith(Forbidden))
+      .then(act("ann", ViewPeople(RegionScope("r1")))).expect(refusedWith(Forbidden))
+
+  run viewersAndStaffSeeNoPeopleTest =
+    setup
+      .then(act("vic", ViewPeople(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
+      .then(act("vic", ViewPeople(AreaScope("a1")))).expect(refusedWith(Forbidden))
+      .then(act("sam", ViewPeople(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
+
+  run onlyPlatformAdminsSeeTheFoodDrivesTest =
+    setup
+      .then(actOk("pat", ViewFoodDrives))
+      .then(actOk("pat", ViewPeople(FoodDriveScope("fd2"))))
+      .then(act("olive", ViewFoodDrives)).expect(refusedWith(Forbidden))
+
+  run peopleOfAFoodDriveThatDoesNotExistTest =
+    init
+      .then(actOk("pat", ViewFoodDrives))
+      .then(act("pat", ViewPeople(FoodDriveScope("fd1")))).expect(refusedWith(NotFound))
+      .then(act("olive", ViewPeople(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
+
   // --- Staff
 
   run inactiveStaffCannotUseCallCentreTest =

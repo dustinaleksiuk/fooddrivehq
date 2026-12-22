@@ -29,6 +29,7 @@ readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined regionCoo
 refusedChangesNothing platformAdminNeverForbidden otherFoodDrivesOnlyForbidden
 revokedLinkRefused onlyInvitedSignIn onlyPlatformAdminsCreateFoodDrives
 slugsUnique slugsOnlyForFoodDrives unassignKeepsPerson removeUserExact
+onlyPlatformAdminsSeeAllFoodDrives
 """.split()
 
 # (number, what the mistake is, exact text in access.qnt, replacement, can it be caught?)
@@ -129,6 +130,19 @@ MUTATIONS = [
     (24, "removing a person also ends their platform admin role",
      "        assignments: st.assignments.exclude(rolesIn(st, x._1, x._2)),",
      "        assignments: st.assignments.filter(y => y.user != x._1),", "caught"),
+    # Seeing people and food drives (0025)
+    (25, "viewers see a food drive's people",
+     "    | ViewPeople(sc) => governs(st, u, sc)",
+     "    | ViewPeople(sc) => governs(st, u, sc) or hasRoleOn(st, u, FoodDriveViewer, FoodDriveScope(scopeFoodDrive(st, sc)))",
+     "caught"),
+    (26, "coordinators see the people one level up",
+     "    | ViewPeople(sc) => governs(st, u, sc)",
+     "    | ViewPeople(sc) => governs(st, u, sc) or coordAreas(st, u).exists(a => sc == RegionScope(areaRegion(st, a)))"
+     " or coordRegions(st, u).exists(r => sc == FoodDriveScope(regionFoodDrive(st, r)))",
+     "caught"),
+    (27, "a food drive admin sees every food drive",
+     "    | ViewFoodDrives => governs(st, u, Platform)",
+     "    | ViewFoodDrives => governs(st, u, Platform) or rolesOf(st, u).contains(FoodDriveAdmin)", "caught"),
 ]
 
 
