@@ -212,10 +212,17 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      module, until then called Access; tables, row-level security, slugs, removing people,
      first platform admins, invites). `access.qnt` gained slugs (`SlugTaken`) and removing a
      person (`RemoveUser`, `LastRole`): 69 tests. The code follows as the four pull requests
-     of 0024 D9. **Next: the first**, the module with its tables, row-level security, the
-     operations on food drives, roles and staff, and the replay of `access_people` traces;
-     sign-in and the "me" page then read real roles. In the second (the people page),
-     consider a "change role" action that gives the new role and removes the old one.
+     of 0024 D9. Merged as #20 (2026-12-21). The first is split in two (Dustin 2026-12-21:
+     split when it gets big):
+     a. The module with its tables, row-level security, the operations on food drives, roles
+        and staff, and the replay of `access_people` traces. In a pull request (2026-12-21).
+        The app only migrates it; nothing calls it yet. The traces do include `openLink` and
+        `driverConfirms` (0024 D9 says they don't): with no drivers the spec refuses every
+        token, so the replay checks that and doesn't call the app.
+     b. **Next:** the first platform admins at startup (0024 D6), and sign-in and the "me" page
+        reading real roles; `ConfiguredPlatformAdmins` goes away.
+     In D9's second pull request (the people page), consider a "change role" action that gives
+     the new role and removes the old one.
 CI installs Quint's evaluator itself since #19 (2026-12-21, `.github/actions/install-quint`):
 Quint's own download goes through GitHub's API and failed at random on its rate limit. When
 upgrading Quint, change the versions and checksum there.

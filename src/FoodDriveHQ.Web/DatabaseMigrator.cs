@@ -1,3 +1,4 @@
+using FoodDriveHQ.FoodDrives;
 using FoodDriveHQ.Messaging;
 using FoodDriveHQ.SignIn;
 using Npgsql;
@@ -21,6 +22,7 @@ internal static class DatabaseMigrator
         var builder = Host.CreateApplicationBuilder();
         builder.AddNpgsqlDataSource("fooddrivehq");
         builder.Services.AddScoped(provider => provider.GetRequiredService<NpgsqlDataSource>().CreateConnection());
+        builder.Services.AddFoodDrivesModule();
         builder.Services.AddSignInModule(builder.Configuration);
         builder.Services.AddMessagingModule(builder.Configuration);
 
@@ -29,6 +31,7 @@ internal static class DatabaseMigrator
         var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseMigrator));
         try
         {
+            await host.Services.MigrateFoodDrivesDatabaseAsync().ConfigureAwait(false);
             await host.Services.MigrateSignInDatabaseAsync().ConfigureAwait(false);
             await host.Services.MigrateMessagingDatabaseAsync().ConfigureAwait(false);
         }

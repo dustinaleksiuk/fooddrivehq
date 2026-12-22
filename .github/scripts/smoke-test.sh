@@ -120,7 +120,7 @@ check_database_user() {
             WHERE backend_type = 'client backend' AND pid <> pg_backend_pid())
       || ' owns ' || (SELECT count(*) FROM pg_shdepend WHERE deptype = 'o' AND refobjid = 'fooddrivehq_app'::regrole)
       || ', superuser owns ' || (SELECT count(*) FROM pg_namespace n JOIN pg_class c ON c.relnamespace = n.oid
-            WHERE n.nspname IN ('signin', 'messaging') AND c.relowner <> 'fooddrivehq_migrator'::regrole)" </dev/null)
+            WHERE n.nspname IN ('fooddrives', 'signin', 'messaging') AND c.relowner <> 'fooddrivehq_migrator'::regrole)" </dev/null)
   if [ "$answer" != "fooddrivehq_app owns 0, superuser owns 0" ]; then
     echo "::error::Database users: '$answer', expected 'fooddrivehq_app owns 0, superuser owns 0'"
     return 1

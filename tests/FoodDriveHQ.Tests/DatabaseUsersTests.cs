@@ -69,6 +69,19 @@ public sealed class DatabaseUsersTests(RunningApp running)
         Assert.Empty(wrong);
     }
 
+    [Fact]
+    public async Task EveryTableOfAFoodDrivesRowsIsUnderRowLevelSecurity()
+    {
+        // 0024 D5. users is the one exception: it is read across food drives (0024 D2).
+        var unprotected = await QueryAsync(running.ConnectionString, $"""
+            SELECT c.oid::regclass::text FROM {ModuleRelations} AND c.relkind IN ('r', 'p')
+              AND EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'food_drive_id' AND NOT a.attisdropped)
+              AND NOT (c.relrowsecurity AND EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid))
+            """);
+
+        Assert.Equal(["fooddrives.users"], unprotected);
+    }
+
     [Theory]
     [InlineData("CREATE SCHEMA mine")]
     [InlineData("CREATE TABLE signin.mine (id int)")]
@@ -76,6 +89,8 @@ public sealed class DatabaseUsersTests(RunningApp running)
     [InlineData("CREATE TEMPORARY TABLE mine (id int)")]
     [InlineData("ALTER TABLE signin.codes ADD COLUMN mine int")]
     [InlineData("ALTER TABLE signin.codes DISABLE ROW LEVEL SECURITY")]
+    [InlineData("ALTER TABLE fooddrives.assignments DISABLE ROW LEVEL SECURITY")]
+    [InlineData("DROP POLICY food_drive_isolation ON fooddrives.assignments")]
     [InlineData("DROP TABLE messaging.messages")]
     [InlineData("TRUNCATE messaging.messages")]
     [InlineData("SELECT * FROM signin.__ef_migrations_history")]
