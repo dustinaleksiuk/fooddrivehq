@@ -36,6 +36,19 @@ internal sealed partial class PageClient(RunningApp running) : IDisposable
         return SendAsync(new HttpRequestMessage(HttpMethod.Post, path) { Content = new FormUrlEncodedContent(form) }, null);
     }
 
+    /// <summary>Signs in with a code from the email Mailpit caught. Once per address and test run:
+    /// it takes the newest email to that address, which a second time might be the old one.</summary>
+    public async Task SignInAsync(string email)
+    {
+        await GetAsync("/sign-in");
+        await PostAsync("/sign-in", new Dictionary<string, string> { ["email"] = email });
+        using var mailpit = new Mailpit(running);
+        var caught = await mailpit.WaitForEmailToAsync(email, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        var signedIn = await PostAsync(
+            "/sign-in/code", new Dictionary<string, string> { ["email"] = email, ["code"] = DigitsPattern().Match(caught.Text).Value });
+        Assert.Equal("/me", signedIn.RedirectTo);
+    }
+
     private async Task<Page> SendAsync(HttpRequestMessage request, IDictionary<string, string>? headers)
     {
         using (request)
@@ -82,6 +95,9 @@ internal sealed partial class PageClient(RunningApp running) : IDisposable
 
     [GeneratedRegex("""name="__RequestVerificationToken" value="([^"]+)" """)]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex(@"\b\d{6}\b")]
+    private static partial Regex DigitsPattern();
 }
 
 internal sealed record Page(HttpStatusCode Status, string Body, string? RedirectTo, IReadOnlyList<string> Vary, bool NoStore)

@@ -14,7 +14,8 @@ public sealed class RunningApp : IAsyncLifetime
     /// <summary>The first platform admins the app is started with (0024 D6). Each test that asks for a code has its own, since a new code cancels the
     /// address's earlier one (0017 D3).</summary>
     public static readonly IReadOnlyList<string> PlatformAdmins =
-        ["browser-js@example.org", "browser-no-js@example.org", "pages@example.org", "pages-invited@example.org"];
+        ["browser-js@example.org", "browser-no-js@example.org", "pages@example.org", "pages-invited@example.org",
+            "people@example.org", "people-js@example.org", "people-no-js@example.org"];
 
     private DistributedApplication? app;
 

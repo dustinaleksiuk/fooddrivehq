@@ -212,7 +212,7 @@ public sealed class FoodDrivesOperationsTests(RunningApp running) : IAsyncLifeti
 
         var own = await OwnRolesAsync(Olive);
         Assert.True(own.IsPlatformAdmin);
-        Assert.Equal([new OwnRole(FoodDriveRole.FoodDriveViewer, null)], own.Roles);
+        Assert.Equal([new HeldRole(FoodDriveRole.FoodDriveViewer, null)], own.Roles);
     }
 
     [Fact]
@@ -241,15 +241,20 @@ public sealed class FoodDrivesOperationsTests(RunningApp running) : IAsyncLifeti
         var olive = await OwnRolesAsync("Olive@example.org");
         Assert.False(olive.IsPlatformAdmin);
         Assert.Equal("North", olive.FoodDriveName);
-        Assert.Equal([new OwnRole(FoodDriveRole.FoodDriveAdmin, null), new OwnRole(FoodDriveRole.Staff, true)], olive.Roles);
+        Assert.Equal("north", olive.FoodDriveSlug);
+        Assert.True(olive.MayViewPeople);
+        Assert.Equal([new HeldRole(FoodDriveRole.FoodDriveAdmin, null), new HeldRole(FoodDriveRole.Staff, true)], olive.Roles);
 
         var ann = await OwnRolesAsync(Ann);
         Assert.Equal("South", ann.FoodDriveName);
-        Assert.Equal([new OwnRole(FoodDriveRole.Staff, false)], ann.Roles);
+        Assert.False(ann.MayViewPeople);
+        Assert.Equal([new HeldRole(FoodDriveRole.Staff, false)], ann.Roles);
 
         var pat = await OwnRolesAsync(Pat);
         Assert.True(pat.IsPlatformAdmin);
         Assert.Null(pat.FoodDriveName);
+        // There is no food drive of theirs to link to.
+        Assert.False(pat.MayViewPeople);
         Assert.Empty(pat.Roles);
 
         // Never invited, or removed since they signed in.
@@ -258,6 +263,40 @@ public sealed class FoodDrivesOperationsTests(RunningApp running) : IAsyncLifeti
         Assert.Null(pam.FoodDriveName);
         Assert.Empty(pam.Roles);
     }
+
+    [Fact]
+    public async Task PeopleAreListedByEmailWithTheirRolesInThisFoodDriveOnly()
+    {
+        await AssignAsync(Pat, North, Olive, FoodDriveRole.Staff);
+        await AssignAsync(Pat, North, Olive, FoodDriveRole.FoodDriveAdmin);
+        await AssignAsync(Pat, North, "Ada@example.org", FoodDriveRole.FoodDriveViewer);
+        await AssignAsync(Pat, South, Ann, FoodDriveRole.Staff);
+
+        var north = await app.RunAsync((ViewPeople o) => o.HandleAsync(Olive, North, Cancel));
+
+        Assert.Equal("North", north.Value!.FoodDriveName);
+        Assert.Equal(["ada@example.org", Olive], north.Value.People.Select(p => p.Email));
+        Assert.Equal([new HeldRole(FoodDriveRole.FoodDriveAdmin, null), new HeldRole(FoodDriveRole.Staff, true)], north.Value.People[1].Roles);
+        // Another food drive's admin, a viewer and call-centre staff see nobody (0025 D1).
+        foreach (var (who, where) in new[] { (Olive, South), ("ada@example.org", North), (Ann, South) })
+        {
+            var refused = await app.RunAsync((ViewPeople o) => o.HandleAsync(who, where, Cancel));
+            Assert.Equal(RefusalReason.Forbidden, refused.Refusal);
+            Assert.Null(refused.Value);
+        }
+    }
+
+    [Theory]
+    [InlineData("Calgary", "calgary")]
+    [InlineData("  Calgary  North 2027! ", "calgary-north-2027")]
+    [InlineData("Québec: Cœur à cœur", "quebec-coeur-a-coeur")]
+    [InlineData("St. Mary's", "st-marys")]
+    [InlineData("食物", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    // Cut at fifty characters, and never left ending in a hyphen.
+    [InlineData("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    public void ASlugIsSuggestedFromTheName(string? name, string? slug) => Assert.Equal(slug, Slug.Suggest(name)?.Value);
 
     [Theory]
     [InlineData("calgary", true)]
