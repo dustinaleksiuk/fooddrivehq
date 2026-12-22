@@ -10,13 +10,13 @@ module.
 |---|---|
 | `src/FoodDriveHQ.Web` | The app: startup, pages, htmx endpoints, webhooks, emails' HTML. Calls modules' public APIs only. |
 | `src/FoodDriveHQ.SignIn` | The sign-in module (`spec/signin.qnt`, 0017). |
+| `src/FoodDriveHQ.FoodDrives` | Food drives, their people and roles, who may do what (`spec/access.qnt`, 0024). Not used by the app yet, only migrated. |
 | `src/FoodDriveHQ.Messaging` | The outbox, its worker and the email sender (`spec/messaging.qnt`, 0012, 0021). |
 | `src/FoodDriveHQ.ServiceDefaults` | Health checks, telemetry, the container health probe. |
 | `src/FoodDriveHQ.AppHost` | Aspire, local development only (0006). |
 | `tests/FoodDriveHQ.Tests` | All tests. Sees modules' internals (`InternalsVisibleTo`). |
 
-Later modules follow the same pattern: `FoodDriveHQ.FoodDrives`, `FoodDriveHQ.LatePickups`,
-`FoodDriveHQ.Routes`.
+Later modules follow the same pattern: `FoodDriveHQ.LatePickups`, `FoodDriveHQ.Routes`.
 
 Where two modules meet, the app wires them: sign-in declares `ISignInCodeOutbox`, and
 `FoodDriveHQ.Web/SignInCodeOutbox.cs` implements it by calling Messaging's `RequestMessage`,
@@ -129,6 +129,17 @@ src/FoodDriveHQ.SignIn/
   maps to. A validator refuses values that would switch a rule off, and the app doesn't start
   with them.
 
+### Operations on a food drive (0024 D5)
+
+- Every one goes through `Requests` in the FoodDrives module, which does the same steps in one
+  transaction: find the food drive by its slug, set `app.food_drive_id` for the transaction, load
+  the person's roles, check the permission rule (`Actor`), then run the operation's work.
+- Queries still name their food drive (`a.FoodDriveId == drive.Id`). Row-level security is the
+  second line, for the query that forgets.
+- Operations that change something lock the food drive (or the platform admins), then the
+  person, in that order, so rules such as "never the last admin" hold for requests at the
+  same moment.
+
 ## Database
 
 - One schema per module (`signin`), set as the `DbContext`'s default schema. Its migrations
@@ -140,6 +151,9 @@ src/FoodDriveHQ.SignIn/
 - Every module's `DbContext` uses the request's one `NpgsqlConnection`, which the app
   registers as a scoped service, so a spec step that touches several modules runs in one
   transaction (0016 D3).
+- A table whose rows belong to a food drive has a `food_drive_id` and a row-level security
+  policy that compares it with `app.food_drive_id`, written by hand in the migration.
+  `DatabaseUsersTests` fails for a table without one; `fooddrives.users` is the only exception.
 - Optimistic concurrency uses Postgres's `xmin` (`IsRowVersion()`) on rows that two
   requests may change at once.
 - Two database users (0018). `fooddrivehq_migrator` owns the schemas and runs the migrations;
@@ -179,6 +193,7 @@ tests/FoodDriveHQ.Tests/
   Conformance/           any spec: the ITF reader, `quint run` from the tests
   SignIn/Replay/         sign-in's driver, abstraction function, state and replay test
   SignIn/SignInTestServices.cs   the module wired with fakes (time, invitations, outbox, digits)
+  FoodDrives/Replay/     the same for access.qnt (its people-only instance, for now)
   Messaging/Replay/      the same for messaging.qnt
   Messaging/MessagingTestServices.cs   the module wired with a fake provider and clock
   Web/                   the pages over plain HTTP (PageClient), in a browser (Playwright),

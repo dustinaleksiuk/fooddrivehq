@@ -27,6 +27,11 @@ internal static class TestDatabases
             await drop.ExecuteNonQueryAsync(cancellationToken);
             await using var create = new NpgsqlCommand($"CREATE DATABASE {name} OWNER fooddrivehq_migrator", admin);
             await create.ExecuteNonQueryAsync(cancellationToken);
+
+            // Commits don't wait for the disk. It changes nothing a test can see: only a crash of
+            // the server itself could lose a commit, and this database is thrown away.
+            await using var async = new NpgsqlCommand($"ALTER DATABASE {name} SET synchronous_commit = off", admin);
+            await async.ExecuteNonQueryAsync(cancellationToken);
         }
 
         return new TestDatabase(In(running.MigratorConnectionString), In(running.AppConnectionString));

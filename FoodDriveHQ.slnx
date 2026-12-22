@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/FoodDriveHQ.AppHost/FoodDriveHQ.AppHost.csproj" />
+    <Project Path="src/FoodDriveHQ.FoodDrives/FoodDriveHQ.FoodDrives.csproj" />
     <Project Path="src/FoodDriveHQ.Messaging/FoodDriveHQ.Messaging.csproj" />
     <Project Path="src/FoodDriveHQ.ServiceDefaults/FoodDriveHQ.ServiceDefaults.csproj" />
     <Project Path="src/FoodDriveHQ.SignIn/FoodDriveHQ.SignIn.csproj" />

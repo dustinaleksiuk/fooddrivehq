@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\FoodDriveHQ.FoodDrives\FoodDriveHQ.FoodDrives.csproj" />
     <ProjectReference Include="..\FoodDriveHQ.Messaging\FoodDriveHQ.Messaging.csproj" />
     <ProjectReference Include="..\FoodDriveHQ.ServiceDefaults\FoodDriveHQ.ServiceDefaults.csproj" />
     <ProjectReference Include="..\FoodDriveHQ.SignIn\FoodDriveHQ.SignIn.csproj" />
