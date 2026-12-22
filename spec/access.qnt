@@ -21,6 +21,8 @@
  *     person is an operation of its own (2026-12-21, decision 0024)
  *   - whoever runs a food drive, region or area sees who has a role in it; platform admins
  *     see every food drive (2026-12-22, decision 0025)
+ *   - a region can also have groups: they borrow routes from areas and may have
+ *     coordinators, but have no boundary, drivers or late pickups (2026-12-22, decision 0026)
  * How someone proves they own an email (Google, Microsoft, emailed code) and sessions are
  * in signin.qnt (0017). Here a user IS their verified email, so signing in grants exactly
  * that email's assignments.
@@ -38,18 +40,20 @@ module access {
   type Slug = str        // names a food drive in the URL (0024 D4); the id stays its key
   type RegionId = str
   type AreaId = str
+  type GroupId = str     // borrows routes; what it borrows is in routes.qnt (0026)
   type UserId = str      // the user's email: inviting someone creates their user (0005 D5)
   type DriverId = str
   type Token = int       // a secret link; issued from a counter, never reused
 
   // ------------------------------------------------------------------ roles and scopes
 
-  // Scopes nest: Platform > FoodDrive > Region > Area (0005 D1).
+  // Scopes nest: Platform > FoodDrive > Region > Area or Group (0005 D1, 0026).
   type Scope =
     | Platform
     | FoodDriveScope(FoodDriveId)
     | RegionScope(RegionId)
     | AreaScope(AreaId)
+    | GroupScope(GroupId)
 
   type Role =
     | PlatformAdmin       // scope Platform only; the only role that crosses food drives
@@ -57,6 +61,7 @@ module access {
     | FoodDriveViewer           // scope FoodDriveScope; read-only stats; not part of the nesting chain
     | RegionCoordinator   // scope RegionScope
     | AreaCoordinator     // scope AreaScope; carries over between events (0010 D5)
+    | GroupCoordinator    // scope GroupScope; optional, a group may have none (0026)
     | Staff               // scope FoodDriveScope; call centre; has an active flag (0005 D12)
 
   type Assignment = { user: UserId, role: Role, scope: Scope }
@@ -68,6 +73,7 @@ module access {
 
   type Region = { status: Slot, foodDrive: FoodDriveId }  // a region never changes food drive
   type Area = { status: Slot, region: RegionId }    // an area can move region (0005 D3)
+  type Group = { status: Slot, region: RegionId }   // a group stays in its region (0026)
 
   // A food drive is in an event (Upcoming, Open or Closed) or in Off-season (0004).
   type Phase = InEvent | OffSeason
@@ -104,6 +110,8 @@ module access {
     | CreateArea((AreaId, RegionId))
     | DeleteArea(AreaId)                 // also deletes the area's drivers (0010 D6)
     | MoveArea((AreaId, RegionId))
+    | CreateGroup((GroupId, RegionId))   // (0026)
+    | DeleteGroup(GroupId)               // the routes it borrowed go back: routes.qnt
     // drivers (all managed from the driver's area, 0010 D2)
     | AddDriver((DriverId, AreaId))      // a new record in the area, taking part
     | UseAgain(DriverId)                 // an area's driver takes part again, fresh link
@@ -113,6 +121,7 @@ module access {
     | ResendConfirmation(DriverId)       // the same link again, e.g. a lost email
     // reading
     | ViewArea(AreaId)                   // its pickups and the driver confirmation report
+    | ViewGroup(GroupId)                 // the routes it borrows (0026)
     | ViewStats(Scope)                   // a food drive's, region's or area's stats
     | UseCallCentre(FoodDriveId)
     | ViewFoodDrives                     // the platform's food drives (0025)
@@ -131,6 +140,7 @@ module access {
     | LastPlatformAdmin   // removing the last platform admin
     | LastFoodDriveAdmin  // the last food drive admin removing their own role (0010 D8)
     | RegionHasAreas      // deleting a region that still has live areas
+    | RegionHasGroups     // deleting a region that still has live groups (0026)
     | InOffSeason         // drivers can't take part in Off-season (0010 D4)
     | NotTakingPart       // the driver has no link this event
     | OtherFoodDrive      // the user is in another food drive, or the region is (0001)
@@ -151,6 +161,7 @@ module access {
   const SLUGS: Set[Slug]
   const REGIONS: Set[RegionId]
   const AREAS: Set[AreaId]
+  const GROUPS: Set[GroupId]
   const USERS: Set[UserId]
   const DRIVERS: Set[DriverId]
   const PLATFORM_ADMINS: Set[UserId]   // initial platform admins; at least one
@@ -163,6 +174,7 @@ module access {
     phases: FoodDriveId -> Phase,
     regions: RegionId -> Region,
     areas: AreaId -> Area,
+    groups: GroupId -> Group,
     drivers: DriverId -> Driver,
     nextToken: Token,
   }
@@ -183,7 +195,9 @@ module access {
     actorAreas: Set[AreaId],    // areas the actor coordinates directly
     actorRegions: Set[RegionId],// regions the actor coordinates directly
     targetFoodDrives: Set[FoodDriveId], // food drives the operation reads or changes
+    actorGroups: Set[GroupId],  // groups the actor coordinates directly
     opAreas: Set[AreaId],       // the area(s) the operation is about, if any
+    opGroups: Set[GroupId],     // the group the operation is about, if any
     opRegions: Set[RegionId],   // the region(s) the operation is about, if any
     changed: bool,              // did the operation change the state?
     linksEnded: bool,           // did it revoke or replace some link?
@@ -211,10 +225,15 @@ module access {
   pure def regionLive(st: State, r: RegionId): bool = st.regions.get(r).status == Live
   pure def areaLive(st: State, a: AreaId): bool = st.areas.get(a).status == Live
 
+  pure def groupLive(st: State, g: GroupId): bool = st.groups.get(g).status == Live
+
   pure def regionFoodDrive(st: State, r: RegionId): FoodDriveId =
     if (st.regions.keys().contains(r)) st.regions.get(r).foodDrive else NO_FOOD_DRIVE
   pure def areaRegion(st: State, a: AreaId): RegionId =
     if (st.areas.keys().contains(a)) st.areas.get(a).region else NO_REGION
+  pure def groupRegion(st: State, g: GroupId): RegionId =
+    if (st.groups.keys().contains(g)) st.groups.get(g).region else NO_REGION
+  pure def groupFoodDrive(st: State, g: GroupId): FoodDriveId = regionFoodDrive(st, groupRegion(st, g))
   pure def areaFoodDrive(st: State, a: AreaId): FoodDriveId = regionFoodDrive(st, areaRegion(st, a))
   pure def driverFoodDrive(st: State, id: DriverId): FoodDriveId = areaFoodDrive(st, st.drivers.get(id).area)
 
@@ -225,6 +244,7 @@ module access {
     | FoodDriveScope(o) => o
     | RegionScope(r) => regionFoodDrive(st, r)
     | AreaScope(a) => areaFoodDrive(st, a)
+    | GroupScope(g) => groupFoodDrive(st, g)
   }
 
   pure def scopeLive(st: State, sc: Scope): bool = match sc {
@@ -232,23 +252,26 @@ module access {
     | FoodDriveScope(o) => foodDriveLive(st, o)
     | RegionScope(r) => regionLive(st, r)
     | AreaScope(a) => areaLive(st, a)
+    | GroupScope(g) => groupLive(st, g)
   }
 
-  // 0005 D1: does `outer` contain `target`? Platform > FoodDrive > Region > Area.
+  // 0005 D1: does `outer` contain `target`? Platform > FoodDrive > Region > Area or Group.
   pure def covers(st: State, outer: Scope, target: Scope): bool = match outer {
     | Platform => true
     | FoodDriveScope(o) => scopeFoodDrive(st, target) == o
     | RegionScope(r) => match target {
         | RegionScope(r2) => r2 == r
         | AreaScope(a) => areaRegion(st, a) == r
+        | GroupScope(g) => groupRegion(st, g) == r
         | _ => false
       }
     | AreaScope(a) => target == AreaScope(a)
+    | GroupScope(g) => target == GroupScope(g)
   }
 
   // The administrative chain. FoodDriveViewer and Staff are other kinds of access (0005 D1).
   pure def isChain(role: Role): bool =
-    Set(PlatformAdmin, FoodDriveAdmin, RegionCoordinator, AreaCoordinator).contains(role)
+    Set(PlatformAdmin, FoodDriveAdmin, RegionCoordinator, AreaCoordinator, GroupCoordinator).contains(role)
 
   // u administers `target`: some chain role of theirs sits on a scope containing it.
   pure def governs(st: State, u: UserId, target: Scope): bool =
@@ -269,6 +292,11 @@ module access {
       if (x.user == u) match x.scope { | AreaScope(a) => acc.union(Set(a)) | _ => acc }
       else acc)
 
+  pure def coordGroups(st: State, u: UserId): Set[GroupId] =
+    st.assignments.fold(Set(), (acc, x) =>
+      if (x.user == u) match x.scope { | GroupScope(g) => acc.union(Set(g)) | _ => acc }
+      else acc)
+
   pure def coordRegions(st: State, u: UserId): Set[RegionId] =
     st.assignments.fold(Set(), (acc, x) =>
       if (x.user == u) match x.scope { | RegionScope(r) => acc.union(Set(r)) | _ => acc }
@@ -283,11 +311,13 @@ module access {
     | FoodDriveScope(_) => Set(FoodDriveAdmin, FoodDriveViewer, Staff).contains(x.role)
     | RegionScope(_) => x.role == RegionCoordinator
     | AreaScope(_) => x.role == AreaCoordinator
+    | GroupScope(_) => x.role == GroupCoordinator
   }
 
   pure def parentScope(st: State, sc: Scope): Scope = match sc {
     | RegionScope(r) => FoodDriveScope(regionFoodDrive(st, r))
     | AreaScope(a) => RegionScope(areaRegion(st, a))
+    | GroupScope(g) => RegionScope(groupRegion(st, g))
     | _ => sc
   }
 
@@ -295,7 +325,7 @@ module access {
   // appointed from one level up; food-drive-level roles by a food drive admin;
   // platform admins by a platform admin.
   pure def requiredScope(st: State, x: Assignment): Scope =
-    if (x.role == RegionCoordinator or x.role == AreaCoordinator) parentScope(st, x.scope)
+    if (Set(RegionCoordinator, AreaCoordinator, GroupCoordinator).contains(x.role)) parentScope(st, x.scope)
     else x.scope
 
   // Someone's roles in one food drive. Never their platform admin role.
@@ -355,6 +385,7 @@ module access {
     | Unassign(x) => wellFormed(x)
     | CreateRegion(x) => st.regions.get(x._1).status == NotCreated
     | CreateArea(x) => st.areas.get(x._1).status == NotCreated
+    | CreateGroup(x) => st.groups.get(x._1).status == NotCreated
     | AddDriver(x) => st.drivers.get(x._1).status == NotCreated
     | ViewStats(sc) => sc != Platform
     | ViewPeople(sc) => sc != Platform
@@ -401,9 +432,13 @@ module access {
     | DeleteRegion(r) =>
         if (not(regionLive(st, r))) Some(NotFound)
         else if (AREAS.exists(a => areaLive(st, a) and areaRegion(st, a) == r)) Some(RegionHasAreas)
+        else if (GROUPS.exists(g => groupLive(st, g) and groupRegion(st, g) == r)) Some(RegionHasGroups)
         else None
     | CreateArea(x) => if (regionLive(st, x._2)) None else Some(NotFound)
     | DeleteArea(a) => liveArea(st, a)
+    | CreateGroup(x) => if (regionLive(st, x._2)) None else Some(NotFound)
+    | DeleteGroup(g) => if (groupLive(st, g)) None else Some(NotFound)
+    | ViewGroup(g) => if (groupLive(st, g)) None else Some(NotFound)
     | MoveArea(x) =>
         if (not(areaLive(st, x._1) and regionLive(st, x._2))) Some(NotFound)
         else if (regionFoodDrive(st, x._2) != areaFoodDrive(st, x._1)) Some(OtherFoodDrive)
@@ -453,6 +488,10 @@ module access {
     | DeleteRegion(r) => governs(st, u, FoodDriveScope(regionFoodDrive(st, r)))
     | CreateArea(x) => governs(st, u, RegionScope(x._2))
     | DeleteArea(a) => governs(st, u, RegionScope(areaRegion(st, a)))
+    // 0026: like areas, groups are made and removed from their region
+    | CreateGroup(x) => governs(st, u, RegionScope(x._2))
+    | DeleteGroup(g) => governs(st, u, RegionScope(groupRegion(st, g)))
+    | ViewGroup(g) => governs(st, u, GroupScope(g))
     // both the region it leaves and the region it joins
     | MoveArea(x) =>
         governs(st, u, RegionScope(areaRegion(st, x._1))) and governs(st, u, RegionScope(x._2))
@@ -533,6 +572,12 @@ module access {
       }
     | CreateArea(x) => { ...st, areas: st.areas.set(x._1, { status: Live, region: x._2 }) }
     | DeleteArea(a) => deleteArea(st, a)
+    | CreateGroup(x) => { ...st, groups: st.groups.set(x._1, { status: Live, region: x._2 }) }
+    | DeleteGroup(g) => { ...st,
+        groups: st.groups.set(g, { ...st.groups.get(g), status: Deleted }),
+        assignments: st.assignments.filter(x => x.scope != GroupScope(g)),
+      }
+    | ViewGroup(_) => st
     | MoveArea(x) => { ...st, areas: st.areas.set(x._1, { ...st.areas.get(x._1), region: x._2 }) }
     | AddDriver(x) =>
         issueLink({ ...st, drivers: st.drivers.set(x._1, { ...EMPTY_DRIVER, status: Live, area: x._2 }) },
@@ -574,6 +619,9 @@ module access {
     | DeleteRegion(r) => Set(regionFoodDrive(st, r))
     | CreateArea(x) => Set(regionFoodDrive(st, x._2))
     | DeleteArea(a) => Set(areaFoodDrive(st, a))
+    | CreateGroup(x) => Set(regionFoodDrive(st, x._2))
+    | DeleteGroup(g) => Set(groupFoodDrive(st, g))
+    | ViewGroup(g) => Set(groupFoodDrive(st, g))
     | MoveArea(x) => Set(areaFoodDrive(st, x._1), regionFoodDrive(st, x._2))
     | AddDriver(x) => Set(areaFoodDrive(st, x._2))
     | UseAgain(id) => Set(driverFoodDrive(st, id))
@@ -608,16 +656,32 @@ module access {
     | _ => Set()
   }
 
-  // The regions an operation is about: those of its areas, plus any named directly.
+  // The group an operation is about.
+  pure def opGroups(op: Op): Set[GroupId] = {
+    pure def named(sc: Scope): Set[GroupId] = match sc { | GroupScope(g) => Set(g) | _ => Set() }
+    match op {
+      | Assign(x) => named(x.scope)
+      | Unassign(x) => named(x.scope)
+      | DeleteGroup(g) => Set(g)
+      | ViewGroup(g) => Set(g)
+      | ViewStats(sc) => named(sc)
+      | ViewPeople(sc) => named(sc)
+      | _ => Set()
+    }
+  }
+
+  // The regions an operation is about: those of its areas and groups, plus any named directly.
   pure def opRegions(st: State, op: Op): Set[RegionId] = {
     val named = match op {
       | CreateArea(x) => Set(x._2)
+      | CreateGroup(x) => Set(x._2)
       | MoveArea(x) => Set(x._2)
       | ViewStats(sc) => match sc { | RegionScope(r) => Set(r) | _ => Set() }
       | ViewPeople(sc) => match sc { | RegionScope(r) => Set(r) | _ => Set() }
       | _ => Set()
     }
     named.union(opAreas(st, op).map(a => areaRegion(st, a)))
+         .union(opGroups(op).map(g => groupRegion(st, g)))
   }
 
   pure def opName(op: Op): str = match op {
@@ -626,6 +690,7 @@ module access {
     | RemoveUser(_) => "RemoveUser"
     | CreateRegion(_) => "CreateRegion" | DeleteRegion(_) => "DeleteRegion"
     | CreateArea(_) => "CreateArea" | DeleteArea(_) => "DeleteArea" | MoveArea(_) => "MoveArea"
+    | CreateGroup(_) => "CreateGroup" | DeleteGroup(_) => "DeleteGroup" | ViewGroup(_) => "ViewGroup"
     | AddDriver(_) => "AddDriver" | UseAgain(_) => "UseAgain"
     | DeleteDriver(_) => "DeleteDriver" | ReplaceLink(_) => "ReplaceLink"
     | SendConfirmations(_) => "SendConfirmations" | ResendConfirmation(_) => "ResendConfirmation"
@@ -646,6 +711,7 @@ module access {
       phases: FOOD_DRIVES.mapBy(_ => OffSeason),
       regions: REGIONS.mapBy(_ => { status: NotCreated, foodDrive: NO_FOOD_DRIVE }),
       areas: AREAS.mapBy(_ => { status: NotCreated, region: NO_REGION }),
+      groups: GROUPS.mapBy(_ => { status: NotCreated, region: NO_REGION }),
       drivers: DRIVERS.mapBy(_ => EMPTY_DRIVER),
       nextToken: 0,
     },
@@ -669,6 +735,7 @@ module access {
         actor: u, op: op,
         actorRoles: rolesOf(s, u), actorFoodDrives: userFoodDrives(s, u),
         actorAreas: coordAreas(s, u), actorRegions: coordRegions(s, u),
+        actorGroups: coordGroups(s, u), opGroups: opGroups(op),
         targetFoodDrives: targetFoodDrives(s, op), opAreas: opAreas(s, op), opRegions: opRegions(s, op),
         changed: after != s,
         linksEnded: liveLinks(s).exclude(liveLinks(after)) != Set(),
@@ -748,10 +815,12 @@ module access {
                .map(p => { user: p._1, role: p._2, scope: FoodDriveScope(p._3) }))
       .union(tuples(USERS, REGIONS).map(p => { user: p._1, role: RegionCoordinator, scope: RegionScope(p._2) }))
       .union(tuples(USERS, AREAS).map(p => { user: p._1, role: AreaCoordinator, scope: AreaScope(p._2) }))
+      .union(tuples(USERS, GROUPS).map(p => { user: p._1, role: GroupCoordinator, scope: GroupScope(p._2) }))
 
   // What stats and people can be asked for: anything but the platform.
   val VIEW_SCOPES: Set[Scope] =
     FOOD_DRIVES.map(o => FoodDriveScope(o)).union(REGIONS.map(r => RegionScope(r))).union(AREAS.map(a => AreaScope(a)))
+      .union(GROUPS.map(g => GroupScope(g)))
 
   // Each branch draws only the choices it needs: the simulator searches the choices of a
   // disabled step, so shared choices across all branches make every step very slow.
@@ -785,6 +854,11 @@ module access {
     { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  request(u, DeleteArea(a), ahead) },
     { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  nondet r = REGIONS.oneOf()
       request(u, MoveArea((a, r)), ahead) },
+    // one branch for all three, for the same reason as ViewPeople below
+    { nondet u = actors.oneOf()
+      nondet op = tuples(GROUPS, REGIONS).map(p => CreateGroup(p))
+                    .union(GROUPS.map(g => DeleteGroup(g))).union(GROUPS.map(g => ViewGroup(g))).oneOf()
+      request(u, op, ahead) },
     { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  nondet a = AREAS.oneOf()
       request(u, AddDriver((d, a)), ahead) },
     { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  request(u, UseAgain(d), ahead) },
@@ -848,6 +922,7 @@ module access {
     s.assignments.forall(x => x.role != PlatformAdmin implies
       s.foodDrives.get(scopeFoodDrive(s, x.scope)) == Live),
     AREAS.forall(a => areaLive(s, a) implies regionLive(s, areaRegion(s, a))),
+    GROUPS.forall(g => groupLive(s, g) implies regionLive(s, groupRegion(s, g))),
     s.assignments.forall(x => scopeLive(s, x.scope)),
     DRIVERS.forall(id => s.drivers.get(id).status == Live implies areaLive(s, driverArea(s, id))),
   }
@@ -926,7 +1001,7 @@ module access {
     }
     rolesChanged.forall(role =>
       if (role == PlatformAdmin) rec.actorRoles.contains(PlatformAdmin)
-      else if (role == AreaCoordinator) rec.actorRoles.intersect(ABOVE_AREA) != Set()
+      else if (role == AreaCoordinator or role == GroupCoordinator) rec.actorRoles.intersect(ABOVE_AREA) != Set()
       else rec.actorRoles.intersect(Set(PlatformAdmin, FoodDriveAdmin)) != Set())
   })
 
@@ -959,32 +1034,37 @@ module access {
     | _ => true
   })
 
-  // Someone who is at most an area coordinator only works in their own areas.
+  // Someone who is at most an area or group coordinator only works in their own areas and
+  // groups. Coordinating a group gives nothing in any area, and the other way round (0026).
   val areaCoordConfined = lastOpOk(rec => {
     val inOwnArea = rec.opAreas != Set() and rec.opAreas.subseteq(rec.actorAreas)
+    val inOwnGroup = rec.opGroups != Set() and rec.opGroups.subseteq(rec.actorGroups)
     (rec.actorRoles.intersect(ABOVE_AREA) == Set()) implies (
       if (isAreaWork(rec.op)) inOwnArea
       else match rec.op {
         | ViewStats(sc) => rec.actorRoles.contains(FoodDriveViewer) or
-            (inOwnArea and match sc { | AreaScope(_) => true | _ => false })
-        | ViewPeople(sc) => inOwnArea and match sc { | AreaScope(_) => true | _ => false }
+            match sc { | AreaScope(_) => inOwnArea | GroupScope(_) => inOwnGroup | _ => false }
+        | ViewPeople(sc) => match sc { | AreaScope(_) => inOwnArea | GroupScope(_) => inOwnGroup | _ => false }
+        | ViewGroup(_) => inOwnGroup
         | UseCallCentre(_) => true
         | _ => false
       })
   })
 
   // Someone who is at most a region coordinator only works within regions they coordinate
-  // (or areas they coordinate); moving an area needs both regions; never above a region.
+  // (or areas and groups they coordinate); moving an area needs both regions; never above a region.
   val regionCoordConfined = lastOpOk(rec => {
     val inOwnRegions = rec.opRegions != Set() and rec.opRegions.subseteq(rec.actorRegions)
     val inReach = inOwnRegions or (rec.opAreas != Set() and rec.opAreas.subseteq(rec.actorAreas))
+      or (rec.opGroups != Set() and rec.opGroups.subseteq(rec.actorGroups))
     (rec.actorRoles.intersect(Set(PlatformAdmin, FoodDriveAdmin)) == Set() and
      rec.actorRoles.contains(RegionCoordinator)) implies match rec.op {
-      | Assign(x) => x.role == AreaCoordinator and inOwnRegions
-      | Unassign(x) => x.role == AreaCoordinator and inOwnRegions
-      // only someone whose every role there is area coordinator in regions they coordinate
+      | Assign(x) => Set(AreaCoordinator, GroupCoordinator).contains(x.role) and inOwnRegions
+      | Unassign(x) => Set(AreaCoordinator, GroupCoordinator).contains(x.role) and inOwnRegions
+      // only someone whose every role there is area or group coordinator in regions they coordinate
       | RemoveUser(_) => rec.rolesEnded != Set() and rec.rolesEnded.forall(x => match x.scope {
           | AreaScope(a) => rec.actorRegions.contains(areaRegion(s, a))
+          | GroupScope(g) => rec.actorRegions.contains(groupRegion(s, g))
           | _ => false
         })
       | CreateFoodDrive(_) => false
@@ -993,6 +1073,9 @@ module access {
       | DeleteRegion(_) => false
       | CreateArea(_) => inOwnRegions
       | DeleteArea(_) => inOwnRegions
+      | CreateGroup(_) => inOwnRegions
+      | DeleteGroup(_) => inOwnRegions
+      | ViewGroup(_) => inReach
       // opRegions holds the region it leaves and the one it joins: both must be theirs.
       // (Both are the same region for a repeat, which changes nothing.)
       | MoveArea(_) => inOwnRegions
@@ -1065,6 +1148,9 @@ module access {
   val wCreateArea = done("CreateArea")
   val wDeleteArea = done("DeleteArea")
   val wMoveArea = done("MoveArea")
+  val wCreateGroup = done("CreateGroup")
+  val wDeleteGroup = done("DeleteGroup")
+  val wViewGroup = done("ViewGroup")
   val wAddDriver = done("AddDriver")
   val wUseAgain = done("UseAgain")
   val wDeleteDriver = done("DeleteDriver")
@@ -1089,6 +1175,7 @@ module access {
   val wLastPlatformAdmin = lastResult == Refused(LastPlatformAdmin)
   val wLastFoodDriveAdmin = lastResult == Refused(LastFoodDriveAdmin)
   val wRegionHasAreas = lastResult == Refused(RegionHasAreas)
+  val wRegionHasGroups = lastResult == Refused(RegionHasGroups)
   val wInOffSeason = lastResult == Refused(InOffSeason)
   val wNotTakingPart = lastResult == Refused(NotTakingPart)
   val wOtherFoodDrive = lastResult == Refused(OtherFoodDrive)
@@ -1107,7 +1194,7 @@ module access {
     | Link(t) => revokedTokens.contains(t) | _ => false
   }
   // A repeat: a changing operation that went ahead and changed nothing
-  pure val READ_OPS = Set("ViewArea", "ViewStats", "UseCallCentre", "ViewFoodDrives", "ViewPeople")
+  pure val READ_OPS = Set("ViewArea", "ViewGroup", "ViewStats", "UseCallCentre", "ViewFoodDrives", "ViewPeople")
   val wRepeat = lastResult == Ok and isSome(lastOp) and lastRequest(rec =>
     not(rec.changed) and not(READ_OPS.contains(opName(rec.op))))
 
@@ -1116,6 +1203,7 @@ module access {
     lastOpOk(rec => rec.actorRoles == roles) and done(name) and isSome(lastOp)
   val wAreaCoordAddsDriver = lastBy(Set(AreaCoordinator), "AddDriver")
   val wAreaCoordDeletesDriver = lastBy(Set(AreaCoordinator), "DeleteDriver")
+  val wGroupCoordViewsGroup = lastBy(Set(GroupCoordinator), "ViewGroup")
   val wAreaCoordViewsStats = lastBy(Set(AreaCoordinator), "ViewStats")
   val wAreaCoordViewsPeople = lastBy(Set(AreaCoordinator), "ViewPeople")
   val wRegionCoordViewsPeople = lastBy(Set(RegionCoordinator), "ViewPeople")
@@ -1144,13 +1232,14 @@ module access_small {
     SLUGS = Set("north", "south"),
     REGIONS = Set("r1", "r2", "r3"),
     AREAS = Set("a1", "a2", "a3", "a4"),
+    GROUPS = Set("g1", "g2"),
     USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),
     DRIVERS = Set("dana", "eli", "fay"),
     PLATFORM_ADMINS = Set("pat")
   ).*
 }
 
-// Only people and roles: no regions, areas or drivers, so their operations never occur
+// Only people and roles: no regions, areas, groups or drivers, so their operations never occur
 // (0024 D9). The same rules as access_small; the FoodDrives module replays its traces until
 // it has regions, areas and drivers.
 module access_people {
@@ -1159,6 +1248,7 @@ module access_people {
     SLUGS = Set("north", "south"),
     REGIONS = Set(),
     AREAS = Set(),
+    GROUPS = Set(),
     USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),
     DRIVERS = Set(),
     PLATFORM_ADMINS = Set("pat")

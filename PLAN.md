@@ -6,6 +6,9 @@ read, move them to `PLAN-ARCHIVE.md`.
 
 ## Current status (2026-12-22)
 
+- 2026-12-22: routes designed with Dustin: 0026 accepted, `spec/routes.qnt` written, groups added
+  to `spec/access.qnt`. The map and address lookup are still to be decided.
+
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
 - Accepted 2026-12-12: 0004 (phases and schedules at the organization level) and 0005
@@ -224,7 +227,7 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
         first start on the demo, the `platform-admins` parameter no longer has any effect there.
      c. D9's second pull request: the pages to create a food drive (`/food-drives`) and to see,
         add and remove its people (`/d/<slug>/people`), with 0025 (who sees people; accepted
-        2026-12-22). In a pull request (2026-12-22). There is no page yet for platform admins
+        2026-12-22). Merged as #23 (2026-12-22). There is no page yet for platform admins
         themselves; the operations exist.
      d. Next: D9's third pull request, invite emails (0024 D7, D8), spec first. Until then the
         people page says to tell people themselves. Dustin (2026-12-22) most wants a food drive
@@ -321,10 +324,19 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
    (0007).
    The port also moves events and their dates from `pickups.qnt` to the FoodDrives module
    (0024 D1), a spec change to review first.
-5. `spec/routes.qnt`: routes, route contacts, missed-food texts (after the ArcGIS meeting).
+5. Routes, before invite emails (Dustin, 2026-12-22). Design in 0026 and `spec/routes.qnt`; the
+   order of the code is 0026 D17. `routes.qnt` gets its replay harness with its first code (0013).
+   Assume `ROUTEID` is stable and `ACTV` = 1 means current until the GIS volunteer confirms.
    Route pages close in Off-season (Dustin, 2026-12-21).
 
 ## Open questions (ask Dustin; don't decide alone)
+
+- Maps and address lookup (0026, raised 2026-12-22): Google, Mapbox or MapLibre for the map;
+  Google, Mapbox or the city's open address list for addresses. Settle before any map code. Test
+  lookups with addresses as donors say them (numbered streets, condos).
+
+- Missed food (raised 2026-12-22): text the route's volunteer first, and offer the pickup to
+  drivers after about 30 minutes without an answer? Work out in detail with Dustin.
 
 - Email that Mailjet accepts but doesn't deliver (raised 2026-12-21; settled for invites by
   0024 D8: "never signed in" and send again; still open for driver emails): the outbox's `Sent` means only that Mailjet took the message. On 2026-12-21 it
@@ -370,6 +382,12 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
   them for long-lived access keys. Not ours to change.
 
 ## Backlog (wanted, not yet specified)
+
+- **Routes, later** (Dustin, 2026-12-22): someone from outside the organization finds an open
+  route and takes it; group coordinators ask for routes; drop-off locations kept by each region,
+  with the areas that use each, shown on the route page with pickup times; a QR code to hand a
+  route to someone; drawing or changing boundaries in the app, for when nobody maintains them in
+  ArcGIS.
 
 - **Driver confirmation for the year.** Each driver confirms they will drive this year: they get
   an email and click a button, and are marked confirmed. Region coordinators need a report of

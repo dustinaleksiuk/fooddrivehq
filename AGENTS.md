@@ -33,7 +33,8 @@ a deploy step, under their own database user), 0019 (.NET 11), 0020 (building an
 smoke-testing the image on a native arm64 runner), 0021 (how the outbox worker runs and
 sends email), 0022 (pages as static Razor components with htmx, HTML emails, no logic
 in the pages), 0023 (styling with daisyUI), 0024 (the FoodDrives module, its tables and
-isolation) and 0025 (who sees people and food drives) before working.
+isolation), 0025 (who sees people and food drives) and 0026 (routes, groups and imports)
+before working.
 Decisions 0001-0014 say "organization"; it means a food drive. In short:
 
 - **Stack:** C# / ASP.NET Core on .NET 11 (0019; .NET 12 LTS after the September 2027
@@ -43,7 +44,7 @@ Decisions 0001-0014 say "organization"; it means a food drive. In short:
 - **Roles:** scoped assignments (user, role, scope). Platform admin, food drive admin,
   food drive viewer (read-only stats), region coordinator, area coordinator, call-centre
   staff. Several per user, within one food drive.
-- **Secret links:** per driver, and per route (shareable). Route contacts never sign in.
+- **Secret links:** per driver, and per route (shareable). Route volunteers never sign in.
 - **Isolation:** food drives isolated; Postgres row-level security as a second line. Every
   request names its food drive (in the URL); the app never derives it from the user (0014).
 - **Retention:** after a drive keep stats, purge donor personal data, carry routes over.
@@ -67,6 +68,8 @@ Decisions 0001-0014 say "organization"; it means a food drive. In short:
 | Pickup | A late pickup: food put out late or missed by the volunteers, reported by a donor. Drivers are dispatched to it | pickup |
 | Staff | Call-centre person who assigns pickups to areas | call-centre user |
 | Driver | Collects late pickups in an area via a secret link | driver |
+| Group | A team in a region that borrows routes from areas; no boundary, drivers or late pickups (0026) | (none) |
+| Route volunteer | The person, usually for a family, who has a route for one event. Not a driver | (none) |
 | Route | A flyer drop and food-collection route run by a family or individual | (none; paper maps) |
 
 Drivers' per-area pickup lists are **not** routes.

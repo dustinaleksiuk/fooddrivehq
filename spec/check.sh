@@ -4,7 +4,7 @@
 # Used by CI (the "Specs" job) and by hand:
 #
 #   spec/check.sh                  every spec
-#   spec/check.sh signin access    only those (pickups, access, signin, messaging, legacy)
+#   spec/check.sh signin access    only those (pickups, access, routes, signin, messaging, legacy)
 #
 # This file is the one place the invariant and witness lists live: add each new
 # invariant and witness here.
@@ -66,7 +66,7 @@ pickups() {
 }
 
 access() {
-  check access access.qnt access_test.qnt access_small 10000 50 \
+  check access access.qnt access_test.qnt access_small 15000 50 \
     assignmentsWellFormed oneFoodDrivePerUser platformAdminExists structureConsistent \
     linkOnlyForLiveDrivers noLinksInOffSeason linksUnique revokedLinkSeesNothing \
     confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnFoodDrive isolation \
@@ -87,7 +87,8 @@ access() {
     wInOffSeason wNotTakingPart wOtherFoodDrive wLinkInvalid wNotInvited \
     wEventAlreadyStarted wNoEventRunning wForbiddenOtherFoodDrive wForbiddenNoRole \
     wRevokedLinkRefused wRepeat wSlugTaken wLastRole wRemoveUser wRegionCoordRemovesUser \
-    wViewFoodDrives wViewPeople wRegionCoordViewsPeople wAreaCoordViewsPeople
+    wViewFoodDrives wViewPeople wRegionCoordViewsPeople wAreaCoordViewsPeople \
+    wCreateGroup wDeleteGroup wViewGroup wRegionHasGroups wGroupCoordViewsGroup
   # The people-only instance (0024 D9): same rules, so only that its steps are all reached.
   echo "=== access (people only)"
   simulate access.qnt access_people 2000 40 \
@@ -102,6 +103,22 @@ access() {
     wEventAlreadyStarted wNoEventRunning wRepeat wSlugTaken wLastRole wRemoveUser \
     wViewFoodDrives wViewPeople ||
     failed+=("access (people only)")
+}
+
+routes() {
+  check routes routes.qnt routes_test.qnt routes_small 5000 40 \
+    linkMeansVolunteer linksUnique loansToLiveGroups routesMatchCurrentImport \
+    refusedChangesNothing savedImportsKept importKeepsVolunteers partialImportRemovesNothing \
+    loansChangeOnPurpose loansChangeOnlyWhenFree deleteGroupAsChosen newLinksAreNew volunteerNeverSwapped \
+    linkShowsItsRoute onlyAdminsImport onlyRegionsLend giveOutConfined regionConfined \
+    homeAlwaysSees outsidersGetNothing \
+    -- \
+    wImport wImportRemovesAssigned wPartialImport wHomeChangesWhileAssigned wRevert \
+    wRevertRestoresRoute wDeleteImport wLend wEndLoan wAssign wAssignAgain wTakeBack \
+    wReplaceLink wAreaAssigns wGroupAssigns wAreaSeesLent wAreaCannotAssignLent wOpenLink \
+    wOldLinkRefused wStartEvent wOffSeasonEndsLinks wDeleteGroupClears wDeleteGroupKeeps wForbidden \
+    wNotFound wInOffSeason wHasVolunteer wNoVolunteer wCurrentImport \
+    wLendAcrossRegions wLoanNeedsFreeRoute
 }
 
 signin() {
@@ -145,10 +162,10 @@ legacy() {
 }
 
 specs=("$@")
-[[ ${#specs[@]} -eq 0 ]] && specs=(pickups access signin messaging legacy)
+[[ ${#specs[@]} -eq 0 ]] && specs=(pickups access routes signin messaging legacy)
 for s in "${specs[@]}"; do
   case $s in
-    pickups | access | signin | messaging | legacy) "$s" ;;
+    pickups | access | routes | signin | messaging | legacy) "$s" ;;
     *) echo "unknown spec: $s" >&2; exit 2 ;;
   esac
 done

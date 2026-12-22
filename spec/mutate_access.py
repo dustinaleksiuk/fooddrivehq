@@ -143,6 +143,24 @@ MUTATIONS = [
     (27, "a food drive admin sees every food drive",
      "    | ViewFoodDrives => governs(st, u, Platform)",
      "    | ViewFoodDrives => governs(st, u, Platform) or rolesOf(st, u).contains(FoodDriveAdmin)", "caught"),
+    # Groups (0026)
+    (28, "a group coordinator works in every area of the region",
+     "    | GroupScope(g) => target == GroupScope(g)\n",
+     "    | GroupScope(g) => target == GroupScope(g) or"
+     " match target { | AreaScope(a) => areaRegion(st, a) == groupRegion(st, g) | _ => false }\n", "caught"),
+    (29, "an area coordinator sees the region's groups",
+     "    | ViewGroup(g) => governs(st, u, GroupScope(g))",
+     "    | ViewGroup(g) => governs(st, u, GroupScope(g)) or"
+     " coordAreas(st, u).exists(a => areaRegion(st, a) == groupRegion(st, g))", "caught"),
+    (30, "a region with live groups may be deleted",
+     "        else if (GROUPS.exists(g => groupLive(st, g) and groupRegion(st, g) == r)) Some(RegionHasGroups)",
+     "        else if (false) Some(RegionHasGroups)", "caught"),
+    (31, "a deleted group's coordinators keep their role",
+     "        assignments: st.assignments.filter(x => x.scope != GroupScope(g)),",
+     "        assignments: st.assignments,", "caught"),
+    (32, "group coordinators appoint each other",
+     "    if (Set(RegionCoordinator, AreaCoordinator, GroupCoordinator).contains(x.role)) parentScope",
+     "    if (Set(RegionCoordinator, AreaCoordinator).contains(x.role)) parentScope", "caught"),
 ]
 
 
