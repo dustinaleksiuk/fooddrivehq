@@ -46,3 +46,10 @@ public readonly record struct Outcome(RefusalReason? Refusal)
 
     public static Outcome Refused(RefusalReason reason) => new(reason);
 }
+
+/// <summary>The spec's <c>Result</c> for an operation that shows something when it isn't refused.</summary>
+public readonly record struct Outcome<T>(T? Value, RefusalReason? Refusal)
+    where T : class
+{
+    public bool IsOk => Refusal is null;
+}

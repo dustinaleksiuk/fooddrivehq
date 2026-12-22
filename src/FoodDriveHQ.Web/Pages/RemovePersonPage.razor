@@ -1,0 +1,25 @@
+@using FoodDriveHQ.FoodDrives.Operations
+@* Asks before removing someone from a food drive, and says what they lose (0024 D3). *@
+<Card Title="@($"Remove from {FoodDriveName}?")">
+    <p><strong class="break-all">@Person.Email</strong> will lose:</p>
+    <ul class="flex flex-wrap gap-2">
+        @foreach (var held in Person.Roles)
+        {
+            <li><Badge Muted="@(held.StaffActive == false)">@RoleNames.Of(held)</Badge></li>
+        }
+    </ul>
+    <p>You can add them again later, and another food drive can add them too.</p>
+    <Form Action="@($"{PeoplePath}/remove")">
+        <input type="hidden" name="email" value="@Person.Email" />
+        <Button Kind="ButtonKind.Danger">Remove</Button>
+    </Form>
+    <a href="@PeoplePath" class="link">Keep them</a>
+</Card>
+
+@code {
+    [Parameter, EditorRequired] public string FoodDriveName { get; set; } = "";
+
+    [Parameter, EditorRequired] public string PeoplePath { get; set; } = "";
+
+    [Parameter, EditorRequired] public Person Person { get; set; } = default!;
+}

@@ -1,0 +1,98 @@
+@using FoodDriveHQ.FoodDrives.Operations
+@*
+    A food drive's people and their roles (0024 D3, 0025). Most people have one role, so that is
+    what the page is made for; giving another is tucked away under each person.
+*@
+<div class="flex flex-col gap-6">
+    <Card Title="@($"People in {People.FoodDriveName}")">
+        @if (Error is not null)
+        {
+            <Alert Kind="AlertKind.Error">@Error</Alert>
+        }
+        @if (People.People.Count == 0)
+        {
+            <p>Nobody has a role here yet. Add a food drive admin first.</p>
+        }
+        else
+        {
+            <ul class="divide-y divide-base-300">
+                @foreach (var person in People.People)
+                {
+                    <li class="flex flex-col gap-2 py-4">
+                        <div class="flex flex-wrap items-center justify-between gap-x-4">
+                            <strong class="break-all">@person.Email</strong>
+                            <a href="@($"{Path}/{person.Id}/remove")" class="link text-sm" aria-label="@($"Remove {person.Email}")">Remove</a>
+                        </div>
+                        <ul class="flex flex-col gap-1">
+                            @foreach (var held in person.Roles)
+                            {
+                                var name = RoleNames.Of(held.Role);
+                                <li class="flex flex-wrap items-center gap-x-4">
+                                    <Badge Muted="@(held.StaffActive == false)">@RoleNames.Of(held)</Badge>
+                                    @if (held.StaffActive is { } active)
+                                    {
+                                        <Form Action="@($"{Path}/staff-active")" Class="contents">
+                                            <input type="hidden" name="email" value="@person.Email" />
+                                            <input type="hidden" name="active" value="@(active ? "false" : "true")" />
+                                            <Button Kind="ButtonKind.Link" Label="@($"{(active ? "Switch off" : "Switch on")} {person.Email}")">@(active ? "Switch off" : "Switch on")</Button>
+                                        </Form>
+                                    }
+                                    @if (person.Roles.Count > 1)
+                                    {
+                                        <Form Action="@($"{Path}/remove-role")" Class="contents">
+                                            <input type="hidden" name="email" value="@person.Email" />
+                                            <input type="hidden" name="role" value="@held.Role" />
+                                            <Button Kind="ButtonKind.Link" Label="@($"Remove role {name} from {person.Email}")">Remove role</Button>
+                                        </Form>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        @if (OtherRoles(person) is { Count: > 0 } others)
+                        {
+                            <details>
+                                <summary class="cursor-pointer text-sm">Add another role</summary>
+                                <Form Action="@Path" Class="flex flex-col gap-2 pt-2">
+                                    <input type="hidden" name="email" value="@person.Email" />
+                                    <SelectField Label="Role" Name="role" IdSuffix="@person.Id.ToString()" Options="others" />
+                                    <Button Kind="ButtonKind.Secondary" Label="@($"Add role to {person.Email}")">Add role</Button>
+                                </Form>
+                            </details>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </Card>
+    <Card>
+        <h2 class="text-xl font-semibold">Add someone</h2>
+        <Form Action="@Path">
+            <TextField Label="Email" Name="email" Type="email" Value="@Email" MaxLength="254" Required="true" AutoComplete="off"
+                       Invalid="@EmailInvalid" />
+            <SelectField Label="Role" Name="role" Options="RoleNames.Choices" Value="@Role" Invalid="@RoleInvalid" />
+            <Button>Add</Button>
+        </Form>
+        <p class="text-sm">We don't email people about their role yet. Tell them they can sign in here with that email address.</p>
+    </Card>
+</div>
+
+@code {
+    /// <summary>Where this page is; its forms post there or below it.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    [Parameter, EditorRequired] public FoodDrivePeople People { get; set; } = default!;
+
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>What was typed into "Add someone" on the last try, if it was refused.</summary>
+    [Parameter] public string? Email { get; set; }
+
+    [Parameter] public string? Role { get; set; }
+
+    [Parameter] public bool EmailInvalid { get; set; }
+
+    [Parameter] public bool RoleInvalid { get; set; }
+
+    private static List<(string Value, string Text)> OtherRoles(Person person) =>
+        [.. RoleNames.Choices.Where(c => person.Roles.All(r => r.Role.ToString() != c.Value))];
+}

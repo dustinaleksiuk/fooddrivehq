@@ -10,7 +10,7 @@ module.
 |---|---|
 | `src/FoodDriveHQ.Web` | The app: startup, pages, htmx endpoints, webhooks, emails' HTML. Calls modules' public APIs only. |
 | `src/FoodDriveHQ.SignIn` | The sign-in module (`spec/signin.qnt`, 0017). |
-| `src/FoodDriveHQ.FoodDrives` | Food drives, their people and roles, who may do what (`spec/access.qnt`, 0024). The app asks it who may sign in and what roles they have; its pages come next. |
+| `src/FoodDriveHQ.FoodDrives` | Food drives, their people and roles, who may do what (`spec/access.qnt`, 0024). The app asks it who may sign in and what roles they have, and shows its food drives and people. |
 | `src/FoodDriveHQ.Messaging` | The outbox, its worker and the email sender (`spec/messaging.qnt`, 0012, 0021). |
 | `src/FoodDriveHQ.ServiceDefaults` | Health checks, telemetry, the container health probe. |
 | `src/FoodDriveHQ.AppHost` | Aspire, local development only (0006). |
@@ -29,7 +29,12 @@ src/FoodDriveHQ.Web/
   Program.cs             startup: modules, Razor components (static only), antiforgery, Data Protection
   DatabaseMigrator.cs    `--migrate`: applies every module's migrations and exits (0018)
   SignInEndpoints.cs     one endpoint per page or form; each calls one operation and picks a page
-  PageResults.cs         Page<TPage>(...): the page inside Shell, or the page alone for htmx
+  FoodDriveEndpoints.cs  /food-drives: the platform's food drives, and creating one (0017 D9, 0025)
+  PeopleEndpoints.cs     /d/<slug>/people: a food drive's people and their roles (0024 D3, 0025)
+  CurrentUser.cs         who is signed in, from the session cookie
+  RoleNames.cs           what the pages call each role
+  PageResults.cs         Page<TPage>(...): the page inside Shell, or the page alone for htmx;
+                         NotFound(...): the one answer for "doesn't exist" and "not yours" (0024 D5)
   SessionCookie.cs       the session cookie (0017 D7)
   PlatformAdmins.cs      the first platform admins, from configuration, added at startup (0024 D6)
   InvitedEmails.cs       answers sign-in's "is this email invited?" with FoodDrives' CheckInvited
@@ -37,7 +42,7 @@ src/FoodDriveHQ.Web/
   EmailRenderer.cs       renders an email's HTML component (HtmlRenderer)
   SignInCodeOutbox.cs    sign-in's code email, text and HTML, into the outbox
   Pages/                 Shell.razor (the document around every page) and one component per page
-  Components/            the shared components (Button, TextField, Form, Card, Alert): the only
+  Components/            the shared components (Button, TextField, SelectField, Form, Card, Alert, Badge): the only
                          place daisyUI's component classes appear (0023 D4)
   Emails/                email components: EmailLayout and one per email; inline styles only
   Styles/app.css         Tailwind's input; Styles/Tailwind.targets builds wwwroot/css/app.css
@@ -51,6 +56,7 @@ src/FoodDriveHQ.Web/
 - Every form is the `Form` component: a real `<form method="post">` with the antiforgery token.
   `Shell` puts `hx-boost:inherited` on `<body>`, so with JavaScript htmx sends forms and links
   and swaps the body; without it they work as plain HTML. A POST that succeeds redirects.
+- A page below a food drive never puts an email in a URL, since URLs end up in logs: it names a person by id.
 - `PageResults.Page` answers `HX-Request-Type: partial` with the page component alone (a
   fragment) and everything else with the whole document, and sets `Vary` and `no-store`.
 - No interactive render mode, no `@page`, no `MapRazorComponents`, no `@onclick`-style
@@ -138,6 +144,8 @@ src/FoodDriveHQ.SignIn/
 - Every one goes through `Requests` in the FoodDrives module, which does the same steps in one
   transaction: find the food drive by its slug, set `app.food_drive_id` for the transaction, load
   the person's roles, check the permission rule (`Actor`), then run the operation's work.
+- An operation that shows something (`ViewPeople`) uses `Requests.ReadAsync` and returns
+  `Outcome<T>`; it takes no lock. Its replay also compares what it showed with the spec's state.
 - Queries still name their food drive (`a.FoodDriveId == drive.Id`). Row-level security is the
   second line, for the query that forgets.
 - Operations that change something lock the food drive (or the platform admins), then the
@@ -232,6 +240,7 @@ tests/FoodDriveHQ.Tests/
 `SignInInBrowserTests` runs each flow in headless Chromium against the stack Aspire starts, once
 with JavaScript (htmx) and once without (0022 D4), and fails on a script error or an unexpected
 failed response. The first run on a machine downloads Chromium into `~/.cache/ms-playwright`;
-CI also installs its system libraries. Each test that asks for a code signs in as its own
+CI also installs its system libraries. `PeopleInBrowserTests` does the same for the food drive and
+people pages. Each test that asks for a code signs in as its own
 platform admin (`RunningApp.PlatformAdmins`), because a new code cancels the address's earlier
 one.
