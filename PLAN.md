@@ -208,6 +208,8 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      Compose file too: an older image ignores `--migrate` and never exits.
   7. Next: creating food drives, invites and roles (0017 D11), which brings the first
      per-food-drive tables and their row-level security.
+     Started 2026-12-21: 0024 proposed (tables, row-level security, URLs, first platform
+     admins, invites, and four pull requests in D7); code waits for Dustin's review of it.
 CI installs Quint's evaluator itself since #19 (2026-12-21, `.github/actions/install-quint`):
 Quint's own download goes through GitHub's API and failed at random on its rate limit. When
 upgrading Quint, change the versions and checksum there.

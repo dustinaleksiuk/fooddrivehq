@@ -86,6 +86,18 @@ access() {
     wInOffSeason wNotTakingPart wOtherFoodDrive wLinkInvalid wNotInvited \
     wEventAlreadyStarted wNoEventRunning wForbiddenOtherFoodDrive wForbiddenNoRole \
     wRevokedLinkRefused wRepeat
+  # The people-only instance (0024 D7): same rules, so only that its steps are all reached.
+  echo "=== access (people only)"
+  simulate access.qnt access_people 2000 40 \
+    assignmentsWellFormed oneFoodDrivePerUser platformAdminExists structureConsistent \
+    coordinatorsInOwnFoodDrive isolation noEscalation noSelfLockout refusedChangesNothing \
+    otherFoodDrivesOnlyForbidden onlyInvitedSignIn \
+    -- \
+    wCreateFoodDrive wAssign wUnassign wSetStaffActive wViewStats wUseCallCentre \
+    wStartEvent wEnterOffSeason wOffSeasonByDate wSignIn wForbidden wNotFound \
+    wLastPlatformAdmin wLastFoodDriveAdmin wOtherFoodDrive wLinkInvalid wNotInvited \
+    wEventAlreadyStarted wNoEventRunning wRepeat ||
+    failed+=("access (people only)")
 }
 
 signin() {

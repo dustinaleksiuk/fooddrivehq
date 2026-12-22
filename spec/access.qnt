@@ -1033,3 +1033,17 @@ module access_small {
     PLATFORM_ADMINS = Set("pat")
   ).*
 }
+
+// Only people and roles: no regions, areas or drivers, so their operations never occur
+// (0024 D7). The same rules as access_small; the Access module replays its traces until it
+// has regions, areas and drivers.
+module access_people {
+  import access(
+    FOOD_DRIVES = Set("fd1", "fd2"),
+    REGIONS = Set(),
+    AREAS = Set(),
+    USERS = Set("pat", "olive", "rita", "ann", "vic", "sam"),
+    DRIVERS = Set(),
+    PLATFORM_ADMINS = Set("pat")
+  ).*
+}
