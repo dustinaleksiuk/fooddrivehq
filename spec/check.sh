@@ -74,6 +74,7 @@ access() {
     regionCoordConfined refusedChangesNothing platformAdminNeverForbidden \
     otherFoodDrivesOnlyForbidden revokedLinkRefused onlyInvitedSignIn \
     onlyPlatformAdminsCreateFoodDrives slugsUnique slugsOnlyForFoodDrives \
+    unassignKeepsPerson removeUserExact \
     -- \
     wCreateFoodDrive wAssign wUnassign wSetStaffActive wCreateRegion wDeleteRegion wCreateArea \
     wDeleteArea wMoveArea wAddDriver wUseAgain wDeleteDriver wReplaceLink \
@@ -85,18 +86,19 @@ access() {
     wForbidden wNotFound wLastPlatformAdmin wLastFoodDriveAdmin wRegionHasAreas \
     wInOffSeason wNotTakingPart wOtherFoodDrive wLinkInvalid wNotInvited \
     wEventAlreadyStarted wNoEventRunning wForbiddenOtherFoodDrive wForbiddenNoRole \
-    wRevokedLinkRefused wRepeat wSlugTaken
-  # The people-only instance (0024 D8): same rules, so only that its steps are all reached.
+    wRevokedLinkRefused wRepeat wSlugTaken wLastRole wRemoveUser wRegionCoordRemovesUser
+  # The people-only instance (0024 D9): same rules, so only that its steps are all reached.
   echo "=== access (people only)"
   simulate access.qnt access_people 2000 40 \
     assignmentsWellFormed oneFoodDrivePerUser platformAdminExists structureConsistent \
     coordinatorsInOwnFoodDrive isolation noEscalation noSelfLockout refusedChangesNothing \
     otherFoodDrivesOnlyForbidden onlyInvitedSignIn slugsUnique slugsOnlyForFoodDrives \
+    unassignKeepsPerson removeUserExact \
     -- \
     wCreateFoodDrive wAssign wUnassign wSetStaffActive wViewStats wUseCallCentre \
     wStartEvent wEnterOffSeason wOffSeasonByDate wSignIn wForbidden wNotFound \
     wLastPlatformAdmin wLastFoodDriveAdmin wOtherFoodDrive wLinkInvalid wNotInvited \
-    wEventAlreadyStarted wNoEventRunning wRepeat wSlugTaken ||
+    wEventAlreadyStarted wNoEventRunning wRepeat wSlugTaken wLastRole wRemoveUser ||
     failed+=("access (people only)")
 }
 

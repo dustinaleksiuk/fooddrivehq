@@ -123,7 +123,8 @@ src/FoodDriveHQ.SignIn/
   (claim, send, record, ...) are called by its worker and the tests, never by the app.
 - Everything is `internal` unless another project needs it. The public API is what the app's
   startup and other modules call.
-- Settings live in a configuration section named after the module (`SignIn`). Their
+- Settings live in a configuration section named after the module (`SignIn`), except the first
+  platform admins, which stay in `Access:PlatformAdmins` (0024 D6). Their
   defaults are the values the decisions chose, each commented with the spec constant it
   maps to. A validator refuses values that would switch a rule off, and the app doesn't start
   with them.

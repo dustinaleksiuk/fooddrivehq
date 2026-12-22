@@ -90,12 +90,50 @@ module access_test {
     setup.then(act("olive", Unassign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1"))))).expect(refusedWith(LastFoodDriveAdmin))
 
   run lastFoodDriveAdminRemovedByPlatformAdminTest =
-    setup.then(actOk("pat", Unassign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
+    setup.then(actOk("pat", RemoveUser(("olive", "fd1"))))
 
   run foodDriveAdminLeavesWhenAnotherExistsTest =
     setup
       .then(actOk("olive", Assign(asg("rita", FoodDriveAdmin, FoodDriveScope("fd1")))))
-      .then(actOk("olive", Unassign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
+      .then(actOk("olive", RemoveUser(("olive", "fd1"))))
+
+  // --- Removing roles and people (0024 D3)
+
+  run onlyRoleCannotBeRemovedTest =
+    setup
+      .then(act("olive", Unassign(asg("vic", FoodDriveViewer, FoodDriveScope("fd1"))))).expect(refusedWith(LastRole))
+      .then(actOk("olive", Assign(asg("vic", Staff, FoodDriveScope("fd1")))))
+      .then(actOk("olive", Unassign(asg("vic", FoodDriveViewer, FoodDriveScope("fd1")))))
+      .expect(rolesOf(s, "vic") == Set(Staff))
+
+  // A platform admin stays a user when their food drive roles go.
+  run platformAdminKeepsPlatformRoleTest =
+    setup
+      .then(actOk("pat", Assign(asg("pat", Staff, FoodDriveScope("fd1")))))
+      .then(actOk("pat", Unassign(asg("pat", Staff, FoodDriveScope("fd1")))))
+      .then(actOk("pat", Assign(asg("pat", Staff, FoodDriveScope("fd1")))))
+      .then(actOk("olive", RemoveUser(("pat", "fd1"))))
+      .expect(rolesOf(s, "pat") == Set(PlatformAdmin))
+
+  run removedPersonCanJoinAnotherFoodDriveTest =
+    setup
+      .then(actOk("olive", Assign(asg("vic", Staff, FoodDriveScope("fd1")))))
+      .then(actOk("olive", RemoveUser(("vic", "fd1"))))
+      .expect(rolesOf(s, "vic") == Set())
+      .then(act("olive", RemoveUser(("vic", "fd1")))).expect(okUnchanged)
+      .then(actOk("pat", Assign(asg("vic", FoodDriveViewer, FoodDriveScope("fd2")))))
+
+  // Whoever removes a person must be able to remove every role they hold there.
+  run regionCoordRemovesOnlyOwnAreaCoordsTest =
+    setup
+      .then(act("rita", RemoveUser(("vic", "fd1")))).expect(refusedWith(Forbidden))
+      .then(actOk("olive", Assign(asg("ann", Staff, FoodDriveScope("fd1")))))
+      .then(act("rita", RemoveUser(("ann", "fd1")))).expect(refusedWith(Forbidden))
+      .then(actOk("olive", Unassign(asg("ann", Staff, FoodDriveScope("fd1")))))
+      .then(actOk("rita", RemoveUser(("ann", "fd1"))))
+
+  run lastFoodDriveAdminCannotRemoveThemselfAsPersonTest =
+    setup.then(act("olive", RemoveUser(("olive", "fd1")))).expect(refusedWith(LastFoodDriveAdmin))
 
   // --- Food drives (0017 D9)
 
@@ -106,7 +144,7 @@ module access_test {
       .then(actOk("pat", Assign(asg("olive", FoodDriveAdmin, FoodDriveScope("fd1")))))
       .then(act("olive", CreateFoodDrive(("fd2", "south")))).expect(refusedWith(Forbidden))
 
-  // 0024 D3: only a platform admin can learn that a slug is taken.
+  // 0024 D4: only a platform admin can learn that a slug is taken.
   run slugTakenTest =
     init
       .then(actOk("pat", CreateFoodDrive(("fd1", "north"))))
@@ -411,11 +449,11 @@ module access_test {
     init.then(signIn("olive")).expect(lastResult == Refused(NotInvited))
       .then(signIn("pat")).expect(lastResult == Ok)
 
-  // Removing someone's last role stops them at once: no session keeps old roles.
+  // Removing someone stops them at once: no session keeps old roles.
   run removedRoleStopsAtOnceTest =
     setup
       .then(signIn("vic")).expect(lastResult == Ok)
-      .then(actOk("olive", Unassign(asg("vic", FoodDriveViewer, FoodDriveScope("fd1")))))
+      .then(actOk("olive", RemoveUser(("vic", "fd1"))))
       .then(act("vic", ViewStats(FoodDriveScope("fd1")))).expect(refusedWith(Forbidden))
       .then(signIn("vic")).expect(lastResult == Refused(NotInvited))
 

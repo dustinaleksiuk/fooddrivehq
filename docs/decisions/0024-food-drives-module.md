@@ -51,20 +51,36 @@ tables that belong to a food drive, and with them row-level security. These were
     and sessions keep the email they were made with: after a change, the person signs in
     again and so proves the new mailbox. Changing an email is not in the spec yet.
   - `assignments` refers to `users` by user and food drive together, so Postgres enforces one
-    person, one food drive (0001). When someone's last role in the food drive goes, their food
-    drive is emptied in the same transaction, or their `users` row deleted if they aren't a
-    platform admin. They can then be invited elsewhere, as in the spec.
+    person, one food drive (0001).
   - **Only a row in `platform_admins` makes someone a platform admin.** An empty food drive in
     `users` means nothing by itself, and no code may read it that way. The role has a table of
     its own because it belongs to no food drive.
-- **D3: The URL names the food drive by its slug:** `/d/<slug>/...`, for example
+- **D3: Roles, and removing people.**
+  - Only roles someone was explicitly given are stored. What a role covers below it (a region
+    coordinator in the region's areas) comes from the permission rule (0005 D1), not from rows.
+  - A person may hold several roles, as before (0005 D2). Most will have one, so the pages are
+    designed for one, with "add another role" as a secondary action.
+  - Removing a role never deletes anyone. A person's only role can't be removed (`LastRole`);
+    the message says to remove the person instead. To change someone's only role, give the new
+    one first.
+  - Removing a person (`RemoveUser`) is an operation of its own, with a confirmation. It ends
+    all their roles in the food drive and deletes their `users` row; they can then be invited
+    elsewhere. It needs the right to remove every role they hold there, so a region
+    coordinator can't remove someone who is also call-centre staff. The last food drive admin
+    can't remove themselves (0010 D8).
+  - A platform admin stays a user without any food drive role, so all of theirs may go, and
+    removing them from a food drive keeps their platform admin role (their food drive is
+    emptied). Someone whose only role is platform admin is deleted when it is removed.
+  - Deleting a region or an area ends its coordinators' roles, as in the spec. People left
+    with no role are deleted too; the confirmation lists them first.
+- **D4: The URL names the food drive by its slug:** `/d/<slug>/...`, for example
   `/d/calgary/people`. The prefix keeps slugs apart from the app's own pages. The form
   suggests a slug made from the name, and the platform admin may edit it. A slug already in
   use is refused (`SlugTaken`, new in `access.qnt`); the unique index decides when two
   requests race. The slug never changes. It is only looked up to find the food drive's id,
   which is what everything else refers to, so changing slugs could be allowed later, at the
   cost of breaking old links.
-- **D4: Every request on a food drive is checked, then isolated.** In one transaction the app:
+- **D5: Every request on a food drive is checked, then isolated.** In one transaction the app:
   1. finds the food drive by its slug;
   2. sets it for the transaction (`set_config('app.food_drive_id', ..., true)`), so the
      row-level security policies show and accept only its rows;
@@ -75,24 +91,24 @@ tables that belong to a food drive, and with them row-level security. These were
   visible. An unknown slug and a food drive the person has no role in get the same answer.
   The tables without row-level security are read across food drives, so a bug there could show
   one food drive's emails to another. Those lookups are kept few, and tested.
-- **D5: The first platform admins.** At startup, if `platform_admins` is empty, the app adds
+- **D6: The first platform admins.** At startup, if `platform_admins` is empty, the app adds
   the emails in `Access:PlatformAdmins`. Otherwise it ignores the setting, so someone removed
   in the app doesn't come back at the next restart. The setting keeps its name, so the demo's
   configuration doesn't change.
-- **D6: Invites.** Someone's first role sends them one email with a link to the sign-in page;
+- **D7: Invites.** Someone's first role sends them one email with a link to the sign-in page;
   further roles send nothing.
-- **D7: Lost invites.** The people page shows "never signed in", and whoever could give that
+- **D8: Lost invites.** The people page shows "never signed in", and whoever could give that
   person their role can send the invite again. The app doesn't take Mailjet's bounce reports for
   now; they can be read in Mailjet. Sending again is a new operation, so `access.qnt` gets it
   first, with its own review. Emails with no expiry retry for about a day instead of 10
   minutes (0021).
-- **D8: Built in stages, each replayed in full.** A spec instance without regions, areas and
+- **D9: Built in stages, each replayed in full.** A spec instance without regions, areas and
   drivers (`access_people`) never takes their steps, so the first stage can be replayed
   without skipping any action. The pull requests:
   1. The module: tables, row-level security, the operations on food drives, roles and staff,
      trace replay; sign-in and the "me" page read real roles.
   2. Pages to create a food drive, and to see, add and remove its people.
-  3. Invite emails (D6, D7), spec first.
+  3. Invite emails (D7, D8), spec first.
   4. Regions and areas, with their coordinators, replayed on an instance with them.
 
   Drivers and their links follow with the late-pickup port, and so do events and their dates,
@@ -118,7 +134,7 @@ tables that belong to a food drive, and with them row-level security. These were
   access; a signed-in person gets the same answer for an unknown slug as for a food drive they
   have no role in.
 - Every operation on a food drive goes through one helper that starts the transaction and does
-  D4's steps 1 and 2.
+  D5's steps 1 and 2.
 - If the only platform admin loses their mailbox, the fix is by hand in the database.
 - `ConfiguredPlatformAdmins`, the stand-in from sign-in, goes away.
 - The "me" page finds a person's food drive from `users`. It is the one place the app looks a

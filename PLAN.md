@@ -210,7 +210,8 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      per-food-drive tables and their row-level security.
      Started 2026-12-21: 0024 proposed from Dustin's answers (the FoodDrives module, until
      then called Access; tables, row-level security, slugs, first platform admins, invites,
-     and four pull requests in D8). `access.qnt` gains slugs and `SlugTaken`. Code waits for
+     and four pull requests in D9). `access.qnt` gains slugs (`SlugTaken`) and
+     removing a person (`RemoveUser`, `LastRole`). Code waits for
      his review of both.
 CI installs Quint's evaluator itself since #19 (2026-12-21, `.github/actions/install-quint`):
 Quint's own download goes through GitHub's API and failed at random on its rate limit. When
@@ -308,7 +309,7 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
 ## Open questions (ask Dustin; don't decide alone)
 
 - Email that Mailjet accepts but doesn't deliver (raised 2026-12-21; settled for invites by
-  0024 D7: "never signed in" and send again; still open for driver emails): the outbox's `Sent` means only that Mailjet took the message. On 2026-12-21 it
+  0024 D8: "never signed in" and send again; still open for driver emails): the outbox's `Sent` means only that Mailjet took the message. On 2026-12-21 it
   accepted two sign-in codes and held them, because the sender wasn't validated, and the app
   couldn't know. Someone waiting for a code notices; nobody may notice a lost invite or
   driver email. Should the app take Mailjet's reports of blocked and bounced messages (its

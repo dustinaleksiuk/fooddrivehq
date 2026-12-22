@@ -125,14 +125,19 @@ gained a check that doesn't reuse `scopeLive`. The one not caught, letting a foo
 admin create their own food drive, can't happen: nobody but a platform admin holds a role
 in a food drive that doesn't exist yet.
 
-Slugs (2026-12-21, 0024 D3): a food drive is created with a slug, its name in the URL;
+Slugs (2026-12-21, 0024 D4): a food drive is created with a slug, its name in the URL;
 one already in use is `SlugTaken`, which only a platform admin can see. Invariants
 `slugsUnique` and `slugsOnlyForFoodDrives`; mutation 20 (two food drives with one slug) is
-caught. The instance `access_people` has no regions, areas or drivers (0024 D8);
+caught. The instance `access_people` has no regions, areas or drivers (0024 D9);
 `check.sh` runs it too. Mutation 2 sometimes ends in a simulator runtime error instead of
 being caught; run it again.
 
-Last run (2026-12-21, Quint 0.35.0): 64 tests passing; 10000 traces of 50 steps, no
+Removing roles and people (2026-12-21, 0024 D3): someone's only role can't be removed
+(`LastRole`); `RemoveUser` ends all their roles in a food drive, for whoever could remove
+each of them. Invariants `unassignKeepsPerson` and `removeUserExact`; mutations 21 to 24 all
+caught.
+
+Last run (2026-12-21, Quint 0.35.0): 69 tests passing; 10000 traces of 50 steps, no
 violation (about a minute); every witness reached, lowest `wNotTakingPart` at 0.12% and
 `wAreaCoordDeletesDriver` at 0.17%. At 5000 traces these were reached only a few
 times, hence 10000.

@@ -28,7 +28,7 @@ confirmedHasLink confirmedOnCurrentLink coordinatorsInOwnFoodDrive isolation
 readOnlyRolesStayReadOnly noEscalation noSelfLockout areaCoordConfined regionCoordConfined
 refusedChangesNothing platformAdminNeverForbidden otherFoodDrivesOnlyForbidden
 revokedLinkRefused onlyInvitedSignIn onlyPlatformAdminsCreateFoodDrives
-slugsUnique slugsOnlyForFoodDrives
+slugsUnique slugsOnlyForFoodDrives unassignKeepsPerson removeUserExact
 """.split()
 
 # (number, what the mistake is, exact text in access.qnt, replacement, can it be caught?)
@@ -38,12 +38,18 @@ MUTATIONS = [
      """    if (not(allowed(st, u, op))) Some(Forbidden)
     else match op {
       | Unassign(x) => if (selfLockout(st, u, x)) Some(LastFoodDriveAdmin) else stateRefusal(st, op)
+      | RemoveUser(x) =>
+          if (rolesIn(st, x._1, x._2).exists(y => selfLockout(st, u, y))) Some(LastFoodDriveAdmin)
+          else stateRefusal(st, op)
       | _ => stateRefusal(st, op)
     }""",
      """    if (isSome(stateRefusal(st, op))) stateRefusal(st, op)
     else if (not(allowed(st, u, op))) Some(Forbidden)
     else match op {
       | Unassign(x) => if (selfLockout(st, u, x)) Some(LastFoodDriveAdmin) else None
+      | RemoveUser(x) =>
+          if (rolesIn(st, x._1, x._2).exists(y => selfLockout(st, u, y))) Some(LastFoodDriveAdmin)
+          else None
       | _ => None
     }""", "caught"),
     (2, "a request refused as NotFound is still applied",
@@ -107,10 +113,22 @@ MUTATIONS = [
     (19, "a role given in a food drive that doesn't exist",
      "    | FoodDriveScope(o) => foodDriveLive(st, o)",
      "    | FoodDriveScope(o) => true", "caught"),
-    # Slugs (0024 D3)
+    # Slugs (0024 D4)
     (20, "two food drives with the same slug",
      "        if (st.foodDrives.keys().exists(o => foodDriveLive(st, o) and st.slugs.get(o) == x._2)) Some(SlugTaken)",
      "        if (false) Some(SlugTaken)", "caught"),
+    # Removing roles and people (0024 D3)
+    (21, "someone's only role may be removed",
+     "          Some(LastRole)", "          None", "caught"),
+    (22, "a person removed by someone who may remove only some of their roles",
+     "          rolesIn(st, x._1, x._2).forall(y => governs(st, u, requiredScope(st, y))),",
+     "          rolesIn(st, x._1, x._2).exists(y => governs(st, u, requiredScope(st, y))),", "caught"),
+    (23, "the last food drive admin may remove themselves as a person",
+     "          if (rolesIn(st, x._1, x._2).exists(y => selfLockout(st, u, y))) Some(LastFoodDriveAdmin)",
+     "          if (false) Some(LastFoodDriveAdmin)", "caught"),
+    (24, "removing a person also ends their platform admin role",
+     "        assignments: st.assignments.exclude(rolesIn(st, x._1, x._2)),",
+     "        assignments: st.assignments.filter(y => y.user != x._1),", "caught"),
 ]
 
 
