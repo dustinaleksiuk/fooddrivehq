@@ -208,11 +208,14 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
      Compose file too: an older image ignores `--migrate` and never exits.
   7. Next: creating food drives, invites and roles (0017 D11), which brings the first
      per-food-drive tables and their row-level security.
-     Started 2026-12-21: 0024 proposed from Dustin's answers (the FoodDrives module, until
-     then called Access; tables, row-level security, slugs, first platform admins, invites,
-     and four pull requests in D9). `access.qnt` gains slugs (`SlugTaken`) and
-     removing a person (`RemoveUser`, `LastRole`). Code waits for
-     his review of both.
+     Design done 2026-12-21, in a pull request of its own: 0024 accepted (the FoodDrives
+     module, until then called Access; tables, row-level security, slugs, removing people,
+     first platform admins, invites). `access.qnt` gained slugs (`SlugTaken`) and removing a
+     person (`RemoveUser`, `LastRole`): 69 tests. The code follows as the four pull requests
+     of 0024 D9. **Next: the first**, the module with its tables, row-level security, the
+     operations on food drives, roles and staff, and the replay of `access_people` traces;
+     sign-in and the "me" page then read real roles. In the second (the people page),
+     consider a "change role" action that gives the new role and removes the old one.
 CI installs Quint's evaluator itself since #19 (2026-12-21, `.github/actions/install-quint`):
 Quint's own download goes through GitHub's API and failed at random on its rate limit. When
 upgrading Quint, change the versions and checksum there.

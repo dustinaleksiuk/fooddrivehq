@@ -1,6 +1,6 @@
 # 0024: The FoodDrives module: what it owns, its tables and isolation
 
-Date: 2026-12-21. Status: proposed (written from Dustin's answers, 2026-12-21).
+Date: 2026-12-21. Status: accepted (2026-12-21).
 Settles how `spec/access.qnt` is stored and how food drives are kept apart in Postgres (0001,
 0014, 0018). Builds on 0016 (module layout) and 0017 D9 (platform admins create food drives).
 Supersedes the module names Access and Pickups in 0007 D2 and 0016 D4-D5.
