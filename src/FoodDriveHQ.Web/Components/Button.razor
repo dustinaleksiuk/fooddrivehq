@@ -1,5 +1,5 @@
 @* A button. A submit button shows a spinner while htmx sends its form. *@
-<button type="@Type" class="@CssClass">
+<button type="@Type" class="@CssClass" aria-label="@Label">
     <span class="loading loading-spinner loading-sm htmx-indicator" aria-hidden="true"></span>
     @ChildContent
 </button>
@@ -9,6 +9,10 @@
 
     [Parameter] public string Type { get; set; } = "submit";
 
+    /// <summary>For screen readers, when the text alone doesn't say what it acts on ("Remove", in a list).
+    /// Starts with the text shown.</summary>
+    [Parameter] public string? Label { get; set; }
+
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
 
     // Written out whole so Tailwind finds each class (0023).
@@ -16,6 +20,7 @@
     {
         ButtonKind.Secondary => "btn btn-outline btn-primary",
         ButtonKind.Link => "btn btn-link px-0",
+        ButtonKind.Danger => "btn btn-error",
         _ => "btn btn-primary",
     };
 }

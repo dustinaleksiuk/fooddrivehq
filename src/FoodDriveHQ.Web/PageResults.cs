@@ -24,8 +24,10 @@ internal static class PageResults
 
     /// <param name="title">The page's title, before " · Food Drive HQ".</param>
     /// <param name="parameters">The page component's parameters; null values are left out.</param>
+    /// <param name="wide">Room for a list, on screens that have it.</param>
     public static RazorComponentResult Page<TPage>(
-        HttpContext http, string title, IReadOnlyDictionary<string, object?>? parameters = null, int statusCode = StatusCodes.Status200OK)
+        HttpContext http, string title, IReadOnlyDictionary<string, object?>? parameters = null, int statusCode = StatusCodes.Status200OK,
+        bool wide = false)
         where TPage : IComponent
     {
         ArgumentNullException.ThrowIfNull(http);
@@ -46,9 +48,15 @@ internal static class PageResults
             [nameof(Shell.PageParameters)] = pageParameters,
             [nameof(Shell.Antiforgery)] = antiforgery,
             [nameof(Shell.Fragment)] = WantsFragment(http.Request),
+            [nameof(Shell.Wide)] = wide,
         })
         {
             StatusCode = statusCode,
         };
     }
+
+    /// <summary>The one answer for a page that doesn't exist and one this person may not see, so
+    /// nobody learns which it is (0024 D5).</summary>
+    public static RazorComponentResult NotFound(HttpContext http) =>
+        Page<NotFoundPage>(http, "Not found", statusCode: StatusCodes.Status404NotFound);
 }

@@ -63,7 +63,7 @@ public sealed partial class SignInPagesTests(RunningApp running)
     [Fact]
     public async Task SomeoneWithARoleInAFoodDriveSignsInAndSeesItUntilTheyAreRemoved()
     {
-        // The people page doesn't exist yet, so the role is given in the database.
+        // Given in the database, to keep this test about sign-in; PeoplePagesTests uses the page.
         const string Staff = "pages-staff@example.org";
         await using var database = NpgsqlDataSource.Create(running.ConnectionString);
         await ExecuteAsync("INSERT INTO fooddrives.food_drives (name, slug, phase) VALUES ('Pages Test Drive', 'pages-test', 'OffSeason')");
@@ -71,13 +71,7 @@ public sealed partial class SignInPagesTests(RunningApp running)
         await ExecuteAsync("INSERT INTO fooddrives.assignments (user_id, food_drive_id, role, staff_active) SELECT id, food_drive_id, 'Staff', true FROM fooddrives.users WHERE email = 'pages-staff@example.org'");
 
         using var client = new PageClient(running);
-        await client.GetAsync("/sign-in");
-        await client.PostAsync("/sign-in", new Dictionary<string, string> { ["email"] = Staff });
-        using var mailpit = new Mailpit(running);
-        var email = await mailpit.WaitForEmailToAsync(Staff, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        var signedIn = await client.PostAsync(
-            "/sign-in/code", new Dictionary<string, string> { ["email"] = Staff, ["code"] = DigitsPattern().Match(email.Text).Value });
-        Assert.Equal("/me", signedIn.RedirectTo);
+        await client.SignInAsync(Staff);
 
         var me = await client.GetAsync("/me");
         Assert.Contains("Pages Test Drive", me.Body, StringComparison.Ordinal);

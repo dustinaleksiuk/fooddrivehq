@@ -11,4 +11,7 @@ public enum ButtonKind
 
     /// <summary>Looks like a link.</summary>
     Link,
+
+    /// <summary>Does something that can't be undone.</summary>
+    Danger,
 }

@@ -1,0 +1,9 @@
+@* A short label, such as a role. *@
+<span class="@(Muted ? "badge badge-ghost" : "badge badge-primary badge-soft")">@ChildContent</span>
+
+@code {
+    /// <summary>For something that doesn't count now, such as a role that is switched off.</summary>
+    [Parameter] public bool Muted { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

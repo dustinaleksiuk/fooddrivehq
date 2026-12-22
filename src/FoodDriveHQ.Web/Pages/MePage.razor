@@ -1,4 +1,3 @@
-@using FoodDriveHQ.FoodDrives
 @using FoodDriveHQ.FoodDrives.Operations
 @* Who you are signed in as, and your roles (0017 D11, 0024). *@
 <Card Title="You're signed in">
@@ -12,8 +11,9 @@
         @if (Roles.IsPlatformAdmin)
         {
             <ul class="flex flex-wrap gap-2">
-                <li class="badge badge-primary badge-soft">Platform admin</li>
+                <li><Badge>Platform admin</Badge></li>
             </ul>
+            <p class="mt-2"><a href="/food-drives" class="link">Food drives</a></p>
         }
         @if (Roles.Roles.Count > 0)
         {
@@ -21,9 +21,13 @@
             <ul class="flex flex-wrap gap-2">
                 @foreach (var role in Roles.Roles)
                 {
-                    <li class="badge badge-primary badge-soft">@NameOf(role)</li>
+                    <li><Badge Muted="@(role.StaffActive == false)">@RoleNames.Of(role)</Badge></li>
                 }
             </ul>
+            @if (Roles.MayViewPeople)
+            {
+                <p class="mt-2"><a href="@PeopleEndpoints.PathOf(Roles.FoodDriveSlug!)" class="link">People</a></p>
+            }
         }
     </div>
     <Form Action="/sign-out">
@@ -35,13 +39,4 @@
     [Parameter, EditorRequired] public string Email { get; set; } = "";
 
     [Parameter, EditorRequired] public OwnRoles Roles { get; set; } = default!;
-
-    private static string NameOf(OwnRole held) => held switch
-    {
-        { Role: FoodDriveRole.FoodDriveAdmin } => "Food drive admin",
-        { Role: FoodDriveRole.FoodDriveViewer } => "Food drive viewer",
-        { Role: FoodDriveRole.Staff, StaffActive: false } => "Call-centre staff (switched off)",
-        { Role: FoodDriveRole.Staff } => "Call-centre staff",
-        _ => throw new InvalidOperationException($"No name for the role {held.Role}."),
-    };
 }

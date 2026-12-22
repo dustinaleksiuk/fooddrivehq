@@ -1,0 +1,59 @@
+@using FoodDriveHQ.FoodDrives
+@using FoodDriveHQ.FoodDrives.Operations
+@* Every food drive, and a form to create one: for platform admins (0025, 0017 D9). *@
+<div class="flex flex-col gap-6">
+    <Card Title="Food drives">
+        @if (FoodDrives.Count == 0)
+        {
+            <p>There are none yet.</p>
+        }
+        else
+        {
+            <ul class="divide-y divide-base-300">
+                @foreach (var drive in FoodDrives)
+                {
+                    <li class="py-2">
+                        <a href="@PeopleEndpoints.PathOf(drive.Slug)" class="link font-medium break-words">@drive.Name</a>
+                        <span class="block text-sm break-all opacity-70">/d/@drive.Slug</span>
+                    </li>
+                }
+            </ul>
+        }
+    </Card>
+    <Card>
+        <h2 class="text-xl font-semibold">Create a food drive</h2>
+        @if (Error is not null)
+        {
+            <Alert Kind="AlertKind.Error">@Error</Alert>
+        }
+        @if (Suggested)
+        {
+            <Alert Kind="AlertKind.Info">We suggested a web address from the name. Check it, change it if you like, then create the food drive.</Alert>
+        }
+        <Form Action="/food-drives">
+            <TextField Label="Name" Name="name" Value="@Name" MaxLength="@FoodDriveEndpoints.MaxNameLength" Required="true"
+                       AutoComplete="off" Invalid="@NameInvalid" />
+            <TextField Label="Web address" Name="slug" Value="@SlugText" MaxLength="@Slug.MaxLength" AutoComplete="off" Invalid="@SlugInvalid"
+                       Hint="The part after /d/ in its links, such as calgary. It can never change. Leave it empty and we'll suggest one." />
+            <Button>Create food drive</Button>
+        </Form>
+    </Card>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FoodDriveSummary> FoodDrives { get; set; } = [];
+
+    /// <summary>What was typed, or suggested, on the last try.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    [Parameter] public string? SlugText { get; set; }
+
+    /// <summary>Whether <see cref="SlugText"/> is our suggestion, for the person to check (0024 D4).</summary>
+    [Parameter] public bool Suggested { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter] public bool NameInvalid { get; set; }
+
+    [Parameter] public bool SlugInvalid { get; set; }
+}

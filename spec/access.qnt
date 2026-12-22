@@ -19,6 +19,8 @@
  *     decision 0024)
  *   - removing a role never deletes a person: their only role can't be removed; removing the
  *     person is an operation of its own (2026-12-21, decision 0024)
+ *   - whoever runs a food drive, region or area sees who has a role in it; platform admins
+ *     see every food drive (2026-12-22, decision 0025)
  * How someone proves they own an email (Google, Microsoft, emailed code) and sessions are
  * in signin.qnt (0017). Here a user IS their verified email, so signing in grants exactly
  * that email's assignments.
@@ -113,6 +115,8 @@ module access {
     | ViewArea(AreaId)                   // its pickups and the driver confirmation report
     | ViewStats(Scope)                   // a food drive's, region's or area's stats
     | UseCallCentre(FoodDriveId)
+    | ViewFoodDrives                     // the platform's food drives (0025)
+    | ViewPeople(Scope)                  // who has a role on that scope or inside it (0025)
     // events
     | StartEvent(FoodDriveId)                  // Off-season -> Upcoming
     | EnterOffSeason(FoodDriveId)              // by hand; ends the event, driver links end (0010 D4)
@@ -353,6 +357,7 @@ module access {
     | CreateArea(x) => st.areas.get(x._1).status == NotCreated
     | AddDriver(x) => st.drivers.get(x._1).status == NotCreated
     | ViewStats(sc) => sc != Platform
+    | ViewPeople(sc) => sc != Platform
     | _ => true
   }
 
@@ -420,6 +425,8 @@ module access {
     | ViewArea(a) => liveArea(st, a)
     | ViewStats(sc) => if (scopeLive(st, sc)) None else Some(NotFound)
     | UseCallCentre(o) => liveFoodDrive(st, o)
+    | ViewFoodDrives => None
+    | ViewPeople(sc) => if (scopeLive(st, sc)) None else Some(NotFound)
     // An event starts once, from Off-season (Off-season -> Upcoming); not a repeat.
     | StartEvent(o) =>
         if (not(foodDriveLive(st, o))) Some(NotFound)
@@ -460,6 +467,9 @@ module access {
     | ViewStats(sc) =>
         governs(st, u, sc) or hasRoleOn(st, u, FoodDriveViewer, FoodDriveScope(scopeFoodDrive(st, sc)))
     | UseCallCentre(o) => governs(st, u, FoodDriveScope(o)) or staffActive(st, u, o)
+    | ViewFoodDrives => governs(st, u, Platform)
+    // 0025: people at any level you govern; viewers and staff see nobody
+    | ViewPeople(sc) => governs(st, u, sc)
     | StartEvent(o) => governs(st, u, FoodDriveScope(o))
     | EnterOffSeason(o) => governs(st, u, FoodDriveScope(o))
   }
@@ -545,6 +555,8 @@ module access {
     | ViewArea(_) => st
     | ViewStats(_) => st
     | UseCallCentre(_) => st
+    | ViewFoodDrives => st
+    | ViewPeople(_) => st
     // 0010 D5: a new event changes no assignment and no driver
     | StartEvent(o) => { ...st, phases: st.phases.set(o, InEvent) }
     | EnterOffSeason(o) => enterOffSeason(st, o)
@@ -572,6 +584,8 @@ module access {
     | ViewArea(a) => Set(areaFoodDrive(st, a))
     | ViewStats(sc) => Set(scopeFoodDrive(st, sc))
     | UseCallCentre(o) => Set(o)
+    | ViewFoodDrives => st.foodDrives.keys().filter(o => foodDriveLive(st, o))
+    | ViewPeople(sc) => Set(scopeFoodDrive(st, sc))
     | StartEvent(o) => Set(o)
     | EnterOffSeason(o) => Set(o)
   }
@@ -590,6 +604,7 @@ module access {
     | ResendConfirmation(id) => Set(driverArea(st, id))
     | ViewArea(a) => Set(a)
     | ViewStats(sc) => match sc { | AreaScope(a) => Set(a) | _ => Set() }
+    | ViewPeople(sc) => match sc { | AreaScope(a) => Set(a) | _ => Set() }
     | _ => Set()
   }
 
@@ -599,6 +614,7 @@ module access {
       | CreateArea(x) => Set(x._2)
       | MoveArea(x) => Set(x._2)
       | ViewStats(sc) => match sc { | RegionScope(r) => Set(r) | _ => Set() }
+      | ViewPeople(sc) => match sc { | RegionScope(r) => Set(r) | _ => Set() }
       | _ => Set()
     }
     named.union(opAreas(st, op).map(a => areaRegion(st, a)))
@@ -614,6 +630,7 @@ module access {
     | DeleteDriver(_) => "DeleteDriver" | ReplaceLink(_) => "ReplaceLink"
     | SendConfirmations(_) => "SendConfirmations" | ResendConfirmation(_) => "ResendConfirmation"
     | ViewArea(_) => "ViewArea" | ViewStats(_) => "ViewStats" | UseCallCentre(_) => "UseCallCentre"
+    | ViewFoodDrives => "ViewFoodDrives" | ViewPeople(_) => "ViewPeople"
     | StartEvent(_) => "StartEvent" | EnterOffSeason(_) => "EnterOffSeason"
   }
 
@@ -732,7 +749,8 @@ module access {
       .union(tuples(USERS, REGIONS).map(p => { user: p._1, role: RegionCoordinator, scope: RegionScope(p._2) }))
       .union(tuples(USERS, AREAS).map(p => { user: p._1, role: AreaCoordinator, scope: AreaScope(p._2) }))
 
-  val STATS_SCOPES: Set[Scope] =
+  // What stats and people can be asked for: anything but the platform.
+  val VIEW_SCOPES: Set[Scope] =
     FOOD_DRIVES.map(o => FoodDriveScope(o)).union(REGIONS.map(r => RegionScope(r))).union(AREAS.map(a => AreaScope(a)))
 
   // Each branch draws only the choices it needs: the simulator searches the choices of a
@@ -775,7 +793,11 @@ module access {
     { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  request(u, SendConfirmations(a), ahead) },
     { nondet u = actors.oneOf()  nondet d = DRIVERS.oneOf()  request(u, ResendConfirmation(d), ahead) },
     { nondet u = actors.oneOf()  nondet a = AREAS.oneOf()  request(u, ViewArea(a), ahead) },
-    { nondet u = actors.oneOf()  nondet sc = STATS_SCOPES.oneOf()  request(u, ViewStats(sc), ahead) },
+    { nondet u = actors.oneOf()  nondet sc = VIEW_SCOPES.oneOf()  request(u, ViewStats(sc), ahead) },
+    // one branch for both: each branch more makes the rare, deep states rarer
+    { nondet u = actors.oneOf()
+      nondet op = VIEW_SCOPES.map(sc => ViewPeople(sc)).union(Set(ViewFoodDrives)).oneOf()
+      request(u, op, ahead) },
     { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  request(u, UseCallCentre(o), ahead) },
     { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  request(u, StartEvent(o), ahead) },
     { nondet u = actors.oneOf()  nondet o = FOOD_DRIVES.oneOf()  request(u, EnterOffSeason(o), ahead) },
@@ -945,6 +967,7 @@ module access {
       else match rec.op {
         | ViewStats(sc) => rec.actorRoles.contains(FoodDriveViewer) or
             (inOwnArea and match sc { | AreaScope(_) => true | _ => false })
+        | ViewPeople(sc) => inOwnArea and match sc { | AreaScope(_) => true | _ => false }
         | UseCallCentre(_) => true
         | _ => false
       })
@@ -982,6 +1005,8 @@ module access {
       | ViewArea(_) => inReach
       | ViewStats(sc) => rec.actorRoles.contains(FoodDriveViewer) or
           (inReach and match sc { | FoodDriveScope(_) => false | _ => true })
+      | ViewPeople(sc) => inReach and match sc { | FoodDriveScope(_) => false | _ => true }
+      | ViewFoodDrives => false
       | UseCallCentre(_) => true
       | StartEvent(_) => false
       | EnterOffSeason(_) => false
@@ -991,6 +1016,12 @@ module access {
   // Only platform admins create food drives (0017 D9).
   val onlyPlatformAdminsCreateFoodDrives = lastOpOk(rec => match rec.op {
     | CreateFoodDrive(_) => rec.actorRoles.contains(PlatformAdmin)
+    | _ => true
+  })
+
+  // Only platform admins see the list of food drives (0025).
+  val onlyPlatformAdminsSeeAllFoodDrives = lastOpOk(rec => match rec.op {
+    | ViewFoodDrives => rec.actorRoles.contains(PlatformAdmin)
     | _ => true
   })
 
@@ -1043,6 +1074,8 @@ module access {
   val wViewArea = done("ViewArea")
   val wViewStats = done("ViewStats")
   val wUseCallCentre = done("UseCallCentre")
+  val wViewFoodDrives = done("ViewFoodDrives")
+  val wViewPeople = done("ViewPeople")
   val wStartEvent = done("StartEvent")
   val wEnterOffSeason = done("EnterOffSeason")
   val wDriverConfirms = done("driverConfirms")
@@ -1074,7 +1107,7 @@ module access {
     | Link(t) => revokedTokens.contains(t) | _ => false
   }
   // A repeat: a changing operation that went ahead and changed nothing
-  pure val READ_OPS = Set("ViewArea", "ViewStats", "UseCallCentre")
+  pure val READ_OPS = Set("ViewArea", "ViewStats", "UseCallCentre", "ViewFoodDrives", "ViewPeople")
   val wRepeat = lastResult == Ok and isSome(lastOp) and lastRequest(rec =>
     not(rec.changed) and not(READ_OPS.contains(opName(rec.op))))
 
@@ -1084,6 +1117,8 @@ module access {
   val wAreaCoordAddsDriver = lastBy(Set(AreaCoordinator), "AddDriver")
   val wAreaCoordDeletesDriver = lastBy(Set(AreaCoordinator), "DeleteDriver")
   val wAreaCoordViewsStats = lastBy(Set(AreaCoordinator), "ViewStats")
+  val wAreaCoordViewsPeople = lastBy(Set(AreaCoordinator), "ViewPeople")
+  val wRegionCoordViewsPeople = lastBy(Set(RegionCoordinator), "ViewPeople")
   val wRegionCoordAssigns = lastBy(Set(RegionCoordinator), "Assign")
   val wRegionCoordRemovesUser = lastBy(Set(RegionCoordinator), "RemoveUser")
   val wRegionCoordViewsStats = lastBy(Set(RegionCoordinator), "ViewStats")

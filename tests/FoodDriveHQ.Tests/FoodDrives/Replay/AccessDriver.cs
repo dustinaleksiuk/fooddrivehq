@@ -19,6 +19,7 @@ namespace FoodDriveHQ.Tests.FoodDrives.Replay;
 /// <item><term><c>SetStaffActive((u, o, b))</c></term><description><see cref="SetStaffActive"/>.</description></item>
 /// <item><term><c>StartEvent(o)</c>, <c>EnterOffSeason(o)</c></term><description><see cref="StartEvent"/>, <see cref="EnterOffSeason"/>.</description></item>
 /// <item><term><c>ViewStats(FoodDriveScope(o))</c>, <c>UseCallCentre(o)</c></term><description><see cref="ViewStats"/>, <see cref="UseCallCentre"/>.</description></item>
+/// <item><term><c>ViewFoodDrives</c>, <c>ViewPeople(FoodDriveScope(o))</c></term><description><see cref="ViewFoodDrives"/>, <see cref="ViewPeople"/>. The spec says only who may; when the app shows the list, the driver also compares it with the spec's state: every food drive with its slug, or everyone with a role in o, which roles, and which staff are switched off (0025).</description></item>
 /// <item><term><c>signIn(u)</c></term><description><see cref="CheckInvited"/>.</description></item>
 /// <item><term><c>offSeasonByDate(o)</c></term><description><see cref="EnterOffSeason.HandleByDateAsync"/>. The trace doesn't record o; it is the food drive whose phase changed.</description></item>
 /// <item><term><c>openLink(t)</c>, <c>driverConfirms(t)</c></term><description><b>Not sent to the app:</b> the module has no driver links yet. With no drivers the spec refuses every token, and the driver fails if it ever doesn't.</description></item>
@@ -60,8 +61,17 @@ internal sealed class AccessDriver(FoodDrivesTestServices app)
             default:
             {
                 var record = Itf.Value(Itf.Var(state, "lastOp"));
-                return Result(await RequestAsync(
-                    Typed(Itf.Str(record.GetProperty("actor"))), record.GetProperty("op"), SlugsBefore(previous!.Value), cancellationToken));
+                var actor = Typed(Itf.Str(record.GetProperty("actor")));
+                var op = record.GetProperty("op");
+                var slugs = SlugsBefore(previous!.Value);
+                return Itf.Tag(op) switch
+                {
+                    "ViewFoodDrives" => await ViewFoodDrivesAsync(actor, AccessSpecState.FromTrace(Itf.Var(state, "s")), cancellationToken),
+                    "ViewPeople" => await ViewPeopleAsync(
+                        actor, AccessSpecState.ScopeFoodDrive(Itf.Value(op)) ?? throw new InvalidOperationException("The spec never asks for the platform's people (0025)."),
+                        slugs, AccessSpecState.FromTrace(Itf.Var(state, "s")), cancellationToken),
+                    _ => Result(await RequestAsync(actor, op, slugs, cancellationToken)),
+                };
             }
         }
     }
@@ -89,6 +99,44 @@ internal sealed class AccessDriver(FoodDrivesTestServices app)
     /// <summary>The spec's <c>lastResult</c> in the same words: <c>Ok</c> or <c>Refused(Reason)</c>.</summary>
     public static string ResultOf(JsonElement lastResult) =>
         Itf.Tag(lastResult) == "Ok" ? "Ok" : $"Refused({Itf.Tag(Itf.Value(lastResult))})";
+
+    private async Task<string> ViewFoodDrivesAsync(string actor, AccessSpecState spec, CancellationToken cancellationToken)
+    {
+        var outcome = await app.RunAsync((ViewFoodDrives o) => o.HandleAsync(actor, cancellationToken));
+        return outcome.IsOk
+            // The spec's "fd1 north InEvent", without the phase, which the list doesn't show.
+            ? Shown(spec.FoodDrives.Select(d => d[..d.LastIndexOf(' ')]), outcome.Value!.Select(d => $"{d.Name} {d.Slug}"))
+            : $"Refused({outcome.Refusal})";
+    }
+
+    private async Task<string> ViewPeopleAsync(
+        string actor, string foodDrive, Dictionary<string, string> slugs, AccessSpecState spec, CancellationToken cancellationToken)
+    {
+        var slug = Parse(slugs.GetValueOrDefault(foodDrive, "no-such-food-drive"));
+        var outcome = await app.RunAsync((ViewPeople o) => o.HandleAsync(actor, slug, cancellationToken));
+        if (!outcome.IsOk)
+        {
+            return $"Refused({outcome.Refusal})";
+        }
+
+        var expected = spec.Assignments.Where(a => a.EndsWith(" " + foodDrive, StringComparison.Ordinal))
+            .Concat(spec.InactiveStaff.Where(i => i.EndsWith(" " + foodDrive, StringComparison.Ordinal)).Select(i => i + " switched off"));
+        var shown = outcome.Value!.People.SelectMany(p => p.Roles.SelectMany(r =>
+        {
+            var person = p.Email.Replace(AccessAbstraction.Domain, "", StringComparison.Ordinal);
+            string[] role = [$"{person} {r.Role} {foodDrive}"];
+            return r.StaffActive == false ? [.. role, $"{person} {foodDrive} switched off"] : role;
+        }));
+        return Shown(expected, shown);
+    }
+
+    private static string Shown(IEnumerable<string> expected, IEnumerable<string> shown)
+    {
+        var (wanted, got) = (Sorted(expected), Sorted(shown));
+        return wanted == got ? "Ok" : $"Ok, but showed [{got}] and not [{wanted}]";
+
+        static string Sorted(IEnumerable<string> values) => string.Join("; ", values.Order(StringComparer.Ordinal));
+    }
 
     private Task<Outcome> RequestAsync(
         string actor, JsonElement op, Dictionary<string, string> slugs, CancellationToken cancellationToken)

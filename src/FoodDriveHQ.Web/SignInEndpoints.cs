@@ -34,10 +34,10 @@ internal static class SignInEndpoints
         return app;
     }
 
-    private static async Task<IResult> ShowSignInAsync(HttpContext http, UseSession useSession, IOptions<SignInOptions> options, bool? signedOut)
+    private static async Task<IResult> ShowSignInAsync(HttpContext http, CurrentUser currentUser, bool? signedOut)
     {
         // Already signed in: nothing to do here.
-        if (await CurrentUserAsync(http, useSession, options.Value).ConfigureAwait(false) is not null)
+        if (await currentUser.FindAsync(http).ConfigureAwait(false) is not null)
         {
             return Results.Redirect("/me");
         }
@@ -90,9 +90,9 @@ internal static class SignInEndpoints
     }
 
     private static async Task<IResult> ShowMeAsync(
-        HttpContext http, UseSession useSession, IOptions<SignInOptions> options, ViewOwnRoles viewOwnRoles, CancellationToken cancellationToken)
+        HttpContext http, CurrentUser currentUser, ViewOwnRoles viewOwnRoles, CancellationToken cancellationToken)
     {
-        var user = await CurrentUserAsync(http, useSession, options.Value).ConfigureAwait(false);
+        var user = await currentUser.FindAsync(http).ConfigureAwait(false);
         if (user is null)
         {
             return Results.Redirect("/sign-in");
@@ -122,26 +122,6 @@ internal static class SignInEndpoints
 
         SessionCookie.Delete(http);
         return Results.Redirect("/sign-in?signedOut=true");
-    }
-
-    /// <summary>Who the session cookie belongs to, renewing both (0017 D7); null if nobody
-    /// is signed in, and then a dead cookie is removed.</summary>
-    private static async Task<SessionUser?> CurrentUserAsync(HttpContext http, UseSession useSession, SignInOptions options)
-    {
-        if (SessionCookie.Read(http) is not { } token)
-        {
-            return null;
-        }
-
-        var outcome = await useSession.HandleAsync(token, http.RequestAborted).ConfigureAwait(false);
-        if (!outcome.IsOk)
-        {
-            SessionCookie.Delete(http);
-            return null;
-        }
-
-        SessionCookie.Write(http, token, options.SessionIdleTimeout);
-        return outcome.Value;
     }
 
     private static RazorComponentResult SignInPageWith(HttpContext http, string? email, string error, int statusCode) =>

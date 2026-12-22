@@ -20,21 +20,58 @@ internal sealed class Requests(FoodDrivesDbContext db)
     /// can count on what it reads.</summary>
     public Task<Outcome> ChangeAsync(
         string actorEmail, Slug slug, Func<Actor, bool> allowed, Work<FoodDrive> work, CancellationToken cancellationToken) =>
-        OnFoodDriveAsync(actorEmail, slug, allowed, work, cancellationToken);
+        OnFoodDriveAsync(actorEmail, slug, allowed, work, changes: true, cancellationToken);
 
     /// <summary>A request that only reads a food drive: may this person?</summary>
     public Task<Outcome> CheckAsync(string actorEmail, Slug slug, Func<Actor, bool> allowed, CancellationToken cancellationToken) =>
-        OnFoodDriveAsync(actorEmail, slug, allowed, work: null, cancellationToken);
+        OnFoodDriveAsync(actorEmail, slug, allowed, (_, _) => Task.FromResult<RefusalReason?>(null), changes: false, cancellationToken);
 
-    /// <summary>A request about the platform: platform admins only.</summary>
-    public async Task<Outcome> OnPlatformAsync(string actorEmail, Func<Task<RefusalReason?>> work, CancellationToken cancellationToken)
+    /// <summary>A request that shows something of a food drive: what <paramref name="read"/>
+    /// returns. Takes no lock and saves nothing.</summary>
+    public async Task<Outcome<T>> ReadAsync<T>(
+        string actorEmail, Slug slug, Func<Actor, bool> allowed, Func<FoodDrive, Task<T>> read, CancellationToken cancellationToken)
+        where T : class
+    {
+        T? value = null;
+        var outcome = await OnFoodDriveAsync(actorEmail, slug, allowed, async (_, drive) =>
+        {
+            value = await read(drive).ConfigureAwait(false);
+            return null;
+        }, changes: false, cancellationToken).ConfigureAwait(false);
+        return new Outcome<T>(value, outcome.Refusal);
+    }
+
+    /// <summary>A request that changes something about the platform: platform admins only. Holds
+    /// the platform admins' lock.</summary>
+    public Task<Outcome> OnPlatformAsync(string actorEmail, Func<Task<RefusalReason?>> work, CancellationToken cancellationToken) =>
+        OnPlatformAsync(actorEmail, work, changes: true, cancellationToken);
+
+    /// <summary>A request that shows something about the platform: platform admins only.</summary>
+    public async Task<Outcome<T>> ReadPlatformAsync<T>(string actorEmail, Func<Task<T>> read, CancellationToken cancellationToken)
+        where T : class
+    {
+        T? value = null;
+        var outcome = await OnPlatformAsync(actorEmail, async () =>
+        {
+            value = await read().ConfigureAwait(false);
+            return null;
+        }, changes: false, cancellationToken).ConfigureAwait(false);
+        return new Outcome<T>(value, outcome.Refusal);
+    }
+
+    private async Task<Outcome> OnPlatformAsync(
+        string actorEmail, Func<Task<RefusalReason?>> work, bool changes, CancellationToken cancellationToken)
     {
         actorEmail = Emails.Normalize(actorEmail);
         db.ChangeTracker.Clear();
         var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await using (transaction.ConfigureAwait(false))
         {
-            await db.LockPlatformAdminsAsync(cancellationToken).ConfigureAwait(false);
+            if (changes)
+            {
+                await db.LockPlatformAdminsAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             var actor = await Actor.LoadAsync(db, actorEmail, foodDriveId: null, cancellationToken).ConfigureAwait(false);
             if (!actor.IsPlatformAdmin)
             {
@@ -46,8 +83,12 @@ internal sealed class Requests(FoodDrivesDbContext db)
                 return Outcome.Refused(refusal);
             }
 
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            if (changes)
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             return Outcome.Ok();
         }
     }
@@ -101,7 +142,7 @@ internal sealed class Requests(FoodDrivesDbContext db)
     }
 
     private async Task<Outcome> OnFoodDriveAsync(
-        string actorEmail, Slug slug, Func<Actor, bool> allowed, Work<FoodDrive>? work, CancellationToken cancellationToken)
+        string actorEmail, Slug slug, Func<Actor, bool> allowed, Work<FoodDrive> work, bool changes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(slug);
         actorEmail = Emails.Normalize(actorEmail);
@@ -119,7 +160,7 @@ internal sealed class Requests(FoodDrivesDbContext db)
                 return Outcome.Refused(stranger.IsPlatformAdmin ? RefusalReason.NotFound : RefusalReason.Forbidden);
             }
 
-            if (work is not null)
+            if (changes)
             {
                 await db.LockFoodDriveAsync(id.Value, cancellationToken).ConfigureAwait(false);
             }
@@ -131,19 +172,18 @@ internal sealed class Requests(FoodDrivesDbContext db)
                 return Outcome.Refused(RefusalReason.Forbidden);
             }
 
-            if (work is null)
-            {
-                return Outcome.Ok();
-            }
-
             var foodDrive = await db.FoodDrives.SingleAsync(d => d.Id == id, cancellationToken).ConfigureAwait(false);
             if (await work(actor, foodDrive).ConfigureAwait(false) is { } refusal)
             {
                 return Outcome.Refused(refusal);
             }
 
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            if (changes)
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             return Outcome.Ok();
         }
     }

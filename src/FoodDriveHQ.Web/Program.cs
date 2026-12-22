@@ -54,6 +54,7 @@ builder.Services.AddMessagingWorker();
 // an interactive render mode appears.
 builder.Services.AddRazorComponents();
 builder.Services.AddScoped<EmailRenderer>();
+builder.Services.AddScoped<CurrentUser>();
 
 // Form tokens; their keys live in Postgres so they survive restarts and deploys (0017 D7).
 builder.Services.AddAntiforgery(options => options.Cookie.Name = "fdhq_antiforgery");
@@ -86,6 +87,8 @@ app.UseAntiforgery();
 // The built CSS and the pinned htmx from wwwroot (0022 D3, 0023 D2), compressed at build time.
 app.MapStaticAssets();
 app.MapSignInPages();
+app.MapFoodDrivePages();
+app.MapPeoplePages();
 
 await app.RunAsync().ConfigureAwait(false);
 return 0;

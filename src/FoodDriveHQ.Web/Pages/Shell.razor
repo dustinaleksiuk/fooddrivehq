@@ -25,7 +25,7 @@ else
         <header class="navbar bg-base-100 shadow-sm px-4">
             <a href="/" class="text-lg font-semibold">Food Drive HQ</a>
         </header>
-        <main class="mx-auto w-full max-w-md p-4 sm:py-10">
+        <main class="@(Wide ? "mx-auto w-full max-w-2xl p-4 sm:py-10" : "mx-auto w-full max-w-md p-4 sm:py-10")">
             <CascadingValue Value="Antiforgery" IsFixed="true">
                 <DynamicComponent Type="Page" Parameters="PageParameters" />
             </CascadingValue>
@@ -46,6 +46,9 @@ else
 
     /// <summary>Render only the page, for htmx to swap into the page it has (0022 D4).</summary>
     [Parameter] public bool Fragment { get; set; }
+
+    /// <summary>Room for a list, on screens that have it.</summary>
+    [Parameter] public bool Wide { get; set; }
 
     // htmx sends the token as a header on every request, forms or not.
     private string HtmxHeaders => JsonSerializer.Serialize(

@@ -4,7 +4,7 @@ Current status, next steps, open questions and backlog. Update it at the end of 
 session. Standing instructions are in `AGENTS.md`. When finished items make this file hard to
 read, move them to `PLAN-ARCHIVE.md`.
 
-## Current status (2026-12-21)
+## Current status (2026-12-22)
 
 - Done: Quint spec of the late-pickup flow (`spec/pickups.qnt`), a frozen model of the Rails
   app (`spec/legacy/`), decision records 0001-0003.
@@ -219,13 +219,18 @@ against `signin.qnt`, as a chain of pull requests, one after another (Dustin 202
         The traces do include `openLink` and
         `driverConfirms` (0024 D9 says they don't): with no drivers the spec refuses every
         token, so the replay checks that and doesn't call the app.
-     b. The first platform admins at startup (0024 D6), and sign-in and the "me" page reading
-        real roles; `ConfiguredPlatformAdmins` is gone. In a pull request (2026-12-22). From its
+     b. ~~The first platform admins at startup (0024 D6), and sign-in and the "me" page reading
+        real roles; `ConfiguredPlatformAdmins` is gone.~~ Merged as #22 (2026-12-22). From its
         first start on the demo, the `platform-admins` parameter no longer has any effect there.
-     c. **Next:** D9's second pull request, the pages to create a food drive and to see, add and
-        remove its people.
-     In D9's second pull request (the people page), consider a "change role" action that gives
-     the new role and removes the old one.
+     c. D9's second pull request: the pages to create a food drive (`/food-drives`) and to see,
+        add and remove its people (`/d/<slug>/people`), with 0025 (who sees people; accepted
+        2026-12-22). In a pull request (2026-12-22). There is no page yet for platform admins
+        themselves; the operations exist.
+     d. Next: D9's third pull request, invite emails (0024 D7, D8), spec first. Until then the
+        people page says to tell people themselves. Dustin (2026-12-22) most wants a food drive
+        set up so that he can start on map integration for the routes (step 5), so ask him
+        whether invites and regions/areas come before that.
+     With regions and areas (D9's fourth), decide on a "change role" action (0025 D3).
 CI installs Quint's evaluator itself since #19 (2026-12-21, `.github/actions/install-quint`):
 Quint's own download goes through GitHub's API and failed at random on its rate limit. When
 upgrading Quint, change the versions and checksum there.
@@ -387,7 +392,8 @@ built, and both are done before the September 2027 drive. Google first (0017 D6)
   level should see the people relevant to it. It reads from the role assignments in
   `spec/access.qnt` (and drivers' areas), so it mostly needs no new data beyond contact
   details. Questions to settle before specifying it:
-  1. Who sees whom? Possible rule: you see everyone in your scope and above it (an area
+  1. Who sees whom? Settled for people with roles (0025: whoever runs that level); open for
+     seeing people above you, and for viewers. Possible rule: you see everyone in your scope and above it (an area
      coordinator sees their area's drivers, their region coordinator and the food drive
      admins), and food-drive-level people see everyone. Can a food drive viewer see it?
   2. Which contact details: name, email, phone? People sign in with an email, but drivers

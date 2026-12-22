@@ -15,7 +15,10 @@ public sealed class AccessReplayTests(RunningApp running)
     private const string Main = "access_people";
     private const int Steps = 40;
     private const int Traces = 100;
-    private const long FixedSeed = 20261221;
+
+    // Reaches every refusal below. When the spec changes, its traces change and it may not: then try
+    // seeds spread out over the whole range. Seeds next to each other give much the same traces.
+    private const long FixedSeed = 142278089831;
 
     // Traces don't depend on each other, so they are shared out, each worker with a database of its own.
     private const int Workers = 4;
@@ -25,6 +28,7 @@ public sealed class AccessReplayTests(RunningApp running)
     [
         "init Ok", "CreateFoodDrive Ok", "Assign Ok", "Unassign Ok", "RemoveUser Ok", "SetStaffActive Ok",
         "StartEvent Ok", "EnterOffSeason Ok", "offSeasonByDate Ok", "ViewStats Ok", "UseCallCentre Ok", "signIn Ok",
+        "ViewFoodDrives Ok", "ViewPeople Ok",
     ];
 
     // Every way each can be refused. Some take many traces to reach, so only the fixed seed,
@@ -41,6 +45,7 @@ public sealed class AccessReplayTests(RunningApp running)
         "EnterOffSeason Refused(Forbidden)", "EnterOffSeason Refused(NotFound)", "EnterOffSeason Refused(NoEventRunning)",
         "ViewStats Refused(Forbidden)", "ViewStats Refused(NotFound)",
         "UseCallCentre Refused(Forbidden)", "UseCallCentre Refused(NotFound)",
+        "ViewFoodDrives Refused(Forbidden)", "ViewPeople Refused(Forbidden)", "ViewPeople Refused(NotFound)",
         "signIn Refused(NotInvited)",
     ];
 

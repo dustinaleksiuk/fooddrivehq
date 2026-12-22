@@ -18,6 +18,9 @@ internal sealed record Actor(string Email, bool IsPlatformAdmin, IReadOnlyList<A
     /// <summary>0010 D7: stats at any level you govern; viewers see them all.</summary>
     public bool MayViewStats => Governs || Has(FoodDriveRole.FoodDriveViewer);
 
+    /// <summary>0025: people at any level you govern; viewers and staff see nobody.</summary>
+    public bool MayViewPeople => Governs;
+
     /// <summary>Whoever governs, and staff who are switched on (0005 D12).</summary>
     public bool MayUseCallCentre => Governs || Roles.Any(r => r is { Role: FoodDriveRole.Staff, StaffActive: true });
 

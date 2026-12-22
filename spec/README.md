@@ -137,9 +137,14 @@ Removing roles and people (2026-12-21, 0024 D3): someone's only role can't be re
 each of them. Invariants `unassignKeepsPerson` and `removeUserExact`; mutations 21 to 24 all
 caught.
 
-Last run (2026-12-21, Quint 0.35.0): 69 tests passing; 10000 traces of 50 steps, no
-violation (about a minute); every witness reached, lowest `wNotTakingPart` at 0.12% and
-`wAreaCoordDeletesDriver` at 0.17%. At 5000 traces these were reached only a few
+Seeing people and food drives (2026-12-22, 0025): `ViewPeople` at any level you govern, and
+`ViewFoodDrives` for platform admins. The confinement checks and `readOnlyRolesStayReadOnly` cover
+the first, the new `onlyPlatformAdminsSeeAllFoodDrives` the second; mutations 25 to 27 all
+caught. Mutation 22 depends on a rare state, so 3000 traces can miss it; run it again.
+
+Last run (2026-12-22, Quint 0.35.0): 75 tests passing; 10000 traces of 50 steps, no
+violation (about a minute); every witness reached, lowest `wAreaCoordDeletesDriver` at 0.08% and
+`wNotTakingPart` at 0.09%. At 5000 traces these were reached only a few
 times, hence 10000.
 
 Simulation note: requests always happen now, and random ones are mostly refused, so `step`
